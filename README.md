@@ -43,6 +43,21 @@ Ouvrir http://localhost:3000. Sans variable d'environnement, l'application fonct
 navigateur (localStorage et IndexedDB pour les photos). L'utilisateur local est administrateur et peut changer de forfait librement
 (démonstration), ce qui permet de tester toutes les fonctionnalités.
 
+## Installer l'application (PWA)
+
+BodyGoalEasiely est une application web installable. Une fois en ligne sur une adresse **HTTPS** :
+
+- **iPhone / iPad** : ouvrir le site dans Safari → Partager → « Sur l'écran d'accueil ».
+- **Android** : Chrome → menu ⋮ → « Installer l'application ».
+- **Windows / Mac / Linux** : Chrome ou Edge → icône d'installation dans la barre d'adresse (ou menu → « Installer BodyGoalEasiely ») ;
+  Safari sur Mac : Fichier → « Ajouter au Dock ».
+
+Un bouton « Installer l'application » apparaît aussi dans Paramètres quand le navigateur le permet. L'application s'ouvre en plein écran,
+avec des raccourcis (séance, journal, point du jour), et les pages déjà visitées restent accessibles hors ligne
+(`public/sw.js` ; les routes `/api` et les services externes ne sont jamais mis en cache).
+
+En mode local, les données restent sur chaque appareil : pour retrouver les mêmes données sur téléphone et ordinateur, configurer Supabase.
+
 ## Scripts
 
 | Commande | Rôle |

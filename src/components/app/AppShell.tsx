@@ -123,7 +123,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </nav>
       {more && (
         <div className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm md:hidden animate-fade-in" onClick={() => setMore(false)}>
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-surface p-5 animate-fade-up" onClick={(e) => e.stopPropagation()}>
+          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] animate-fade-up" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <p className="font-semibold">Menu</p>
               <Button variant="ghost" size="icon" onClick={() => setMore(false)} aria-label="Fermer">

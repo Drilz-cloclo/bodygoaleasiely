@@ -12,6 +12,7 @@
 - Administration des contenus, des règles (avec garde-fous), des utilisateurs et des forfaits
 - Forfaits Free / Premium / Elite, paiement Stripe facultatif
 - RGPD : consentements horodatés, export, suppression complète, photos privées sans métadonnées
+- Application installable (PWA) : manifeste, icônes, service worker, pages visitées disponibles hors ligne
 - 87 tests automatisés (moteur, base de données, services) ; parcours de bout en bout vérifié
 
 ## Avant une mise en production commerciale
@@ -29,7 +30,7 @@
 ## Prochaines évolutions
 
 - Notifications push (service worker) : les rappels actuels ne s'affichent que lorsque l'application est ouverte
-- Application installable (PWA) et mode hors ligne
+- Mode hors ligne complet (saisie hors ligne puis synchronisation)
 - Import des pas et du sommeil (Apple Santé, Google Health Connect)
 - Scan de code-barres (Open Food Facts) dans le journal alimentaire
 - Plans spécifiques : retour de blessure (avec professionnel), sport en compétition, post-partum (après avis médical)

@@ -7,6 +7,7 @@ import { Bell, Check, CreditCard, Download, ShieldCheck, Trash2, User } from "lu
 import { Badge, Button, Card, CardDescription, CardTitle, Dialog, Input, Label, Switch, Tabs, useToast } from "@/components/ui";
 import { buttonVariants } from "@/components/ui/variants";
 import { PageHeader } from "@/components/app/AppShell";
+import { InstallApp } from "@/components/app/InstallApp";
 import { useApp } from "@/components/providers/AppProvider";
 import { TIER_INFO } from "@/lib/features";
 import { notificationsSupported, readReminders, writeReminders, type ReminderSettings } from "@/lib/services/reminders";
@@ -102,6 +103,7 @@ function ProfileTab() {
           </Button>
         </div>
       </Card>
+      <InstallApp />
       <Card>
         <CardTitle>Objectif et questionnaire</CardTitle>
         <CardDescription>Ton plan est recalculé à partir de tes nouvelles réponses. Ton historique est conservé.</CardDescription>
