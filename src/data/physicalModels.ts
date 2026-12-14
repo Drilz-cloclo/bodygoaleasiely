@@ -22,7 +22,7 @@ const TARGET: Def[] = [
   { id: "athletic", kind: "target", label: "Athlétique", description: "Équilibre force, esthétique et santé.", muscle: 0.6, male: [11, 15], female: [19, 23], trainingYearsNeeded: [1, 2] },
   { id: "muscular", kind: "target", label: "Musclé", description: "Masse musculaire nettement visible, épaules larges.", muscle: 0.8, male: [10, 14], female: [18, 22], trainingYearsNeeded: [2, 4] },
   { id: "very_muscular", kind: "target", label: "Très musclé", description: "Développement musculaire avancé et volumineux.", muscle: 0.92, male: [10, 14], female: [18, 22], trainingYearsNeeded: [4, 7] },
-  { id: "very_lean", kind: "target", label: "Très sec", description: "Définition maximale — difficile à maintenir toute l'année.", muscle: 0.6, male: [7, 10], female: [15, 18], trainingYearsNeeded: [1, 2] },
+  { id: "shredded", kind: "target", label: "Très sec", description: "Définition maximale — difficile à maintenir toute l'année.", muscle: 0.6, male: [7, 10], female: [15, 18], trainingYearsNeeded: [1, 2] },
   { id: "bodybuilding", kind: "target", label: "Bodybuilding", description: "Physique de compétition : très long terme, forte part génétique.", muscle: 1, male: [6, 10], female: [13, 17], trainingYearsNeeded: [6, 10] },
   { id: "performance", kind: "target", label: "Performance sportive", description: "Corps fonctionnel : puissance, endurance, mobilité.", muscle: 0.6, male: [10, 16], female: [18, 24], trainingYearsNeeded: [1, 2] },
 ];
@@ -40,6 +40,6 @@ function expand(defs: Def[]): PhysicalModel[] {
 
 export const PHYSICAL_MODELS: PhysicalModel[] = [...expand(CURRENT), ...expand(TARGET)];
 
-export function findModel(models: PhysicalModel[], id: string, sex: Sex): PhysicalModel | undefined {
-  return models.find((m) => m.id === id && m.sex === sex);
+export function findModel(models: PhysicalModel[], id: string, sex: Sex, kind?: PhysicalModel["kind"]): PhysicalModel | undefined {
+  return models.find((m) => m.id === id && m.sex === sex && (!kind || m.kind === kind));
 }

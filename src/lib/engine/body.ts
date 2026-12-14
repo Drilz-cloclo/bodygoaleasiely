@@ -75,7 +75,7 @@ export function estimateBodyComposition(q: Questionnaire, age: number, models: P
   }
 
   // 3) Silhouette + IMC
-  const model = q.currentBody !== "unknown" ? findModel(models, q.currentBody, q.sex) : undefined;
+  const model = q.currentBody !== "unknown" ? findModel(models, q.currentBody, q.sex, "current") : undefined;
   if (model) {
     const [lo, hi] = model.bodyFatRange;
     const mid = (lo + hi) / 2;

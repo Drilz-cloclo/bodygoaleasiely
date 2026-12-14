@@ -28,8 +28,8 @@ export function estimateTimeline(
   models: PhysicalModel[],
   cfg: EngineConfig,
 ): TimelineEstimate {
-  const target = findModel(models, q.targetBody, q.sex);
-  const current = q.currentBody !== "unknown" ? findModel(models, q.currentBody, q.sex) : undefined;
+  const target = findModel(models, q.targetBody, q.sex, "target");
+  const current = q.currentBody !== "unknown" ? findModel(models, q.currentBody, q.sex, "current") : undefined;
   const targetBf: [number, number] = target ? target.bodyFatRange : [15, 20];
   const phases: TimelinePhase[] = [];
   const notes: string[] = [];
@@ -85,7 +85,7 @@ export function estimateTimeline(
 
   notes.push("Fourchette prudente, pas une promesse : la régularité, le sommeil, le stress et la génétique font varier fortement les résultats.");
   if (q.targetBody === "bodybuilding") notes.push("Un physique de compétition demande de nombreuses années et dépend largement de la génétique ; il n'est pas atteignable par tout le monde de façon naturelle.");
-  if (q.targetBody === "very_lean") notes.push("Un niveau très sec est difficile et peu souhaitable à maintenir toute l'année (énergie, hormones, sommeil). À envisager sur une période limitée.");
+  if (q.targetBody === "shredded") notes.push("Un niveau très sec est difficile et peu souhaitable à maintenir toute l'année (énergie, hormones, sommeil). À envisager sur une période limitée.");
   if (q.sex === "female" && targetBf[0] < 16) notes.push("Une masse grasse très basse chez la femme peut perturber le cycle menstruel : surveille les signaux et parles-en à un professionnel de santé.");
   if (comp.confidence === "low") notes.push("La masse grasse de départ est peu précise : la durée sera réajustée avec tes données réelles après quelques semaines.");
   if (age > 50 && (q.targetBody === "very_muscular" || q.targetBody === "bodybuilding")) notes.push("Après 50 ans, la prise de muscle reste possible mais plus lente : la régularité et la récupération priment.");

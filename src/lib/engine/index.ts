@@ -9,3 +9,4 @@ export * from "./mealPlanner";
 export * from "./gamification";
 export * from "./coach";
 export * from "./plan";
+export * from "./review";

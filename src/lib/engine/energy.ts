@@ -79,7 +79,7 @@ export function decideStrategy(q: Questionnaire, comp: BodyCompositionEstimate, 
   const t = cfg.bfThresholds[q.sex];
   const bf = comp.bodyFatPct;
   const band = bodyFatBand(q.sex, bf, cfg);
-  const target = findModel(models, q.targetBody, q.sex);
+  const target = findModel(models, q.targetBody, q.sex, "target");
   const targetBfHigh = target ? target.bodyFatRange[1] : t.high;
   const rationale: string[] = [];
   const warnings: string[] = [];

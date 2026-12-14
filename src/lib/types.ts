@@ -44,7 +44,7 @@ export type TargetBodyId =
   | "athletic"
   | "muscular"
   | "very_muscular"
-  | "very_lean"
+  | "shredded"
   | "bodybuilding"
   | "performance";
 

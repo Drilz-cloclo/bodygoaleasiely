@@ -91,3 +91,17 @@ export function generatePlan(q: Questionnaire, content: PlanContent, cfg: Engine
     limits,
   };
 }
+
+/**
+ * Bornes de sécurité pour un ajustement manuel des calories (bilan, recalibrage, paramètres).
+ * Reprend les garde-fous de generatePlan : plancher (métabolisme de base / minimum par sexe),
+ * déficit limité en cas d'antécédent de TCA, pas de déficit en cas de grossesse ou d'IMC < 18,5.
+ */
+export function calorieBounds(q: Questionnaire, plan: Pick<GeneratedPlan, "energy">, cfg: EngineConfig): { min: number; max: number } {
+  const tdee = plan.energy.tdee;
+  let min = Math.max(cfg.goals.minKcal[q.sex], plan.energy.bmrUsed);
+  if (q.medical.includes("eating_disorder_history")) min = Math.max(min, tdee * 0.9);
+  if (q.medical.includes("pregnancy") || q.weightKg / (q.heightCm / 100) ** 2 < 18.5) min = Math.max(min, tdee);
+  const max = Math.max(min, tdee * 1.2);
+  return { min: Math.ceil(min / 10) * 10, max: Math.floor(max / 10) * 10 };
+}

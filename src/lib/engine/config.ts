@@ -87,7 +87,108 @@ export function mergeConfig(overrides?: DeepPartial<EngineConfig> | null): Engin
     }
     return out;
   };
-  return merge(DEFAULT_ENGINE_CONFIG, overrides) as EngineConfig;
+  return enforceSafety(merge(DEFAULT_ENGINE_CONFIG, overrides) as EngineConfig);
+}
+
+/**
+ * Garde-fous non administrables : même une configuration modifiée ne peut pas produire
+ * de régime extrême. Les valeurs hors bornes sont ramenées dans les limites.
+ */
+export const SAFETY_LIMITS = {
+  minKcalFloor: { male: 1500, female: 1200 },
+  maxDeficitPct: 0.25,
+  maxWeeklyLossPct: 1.0,
+  maxSurplusPct: 0.15,
+  proteinPerKg: [1.2, 2.5] as [number, number],
+  fatMinPerKgFloor: 0.5,
+  fatPctRange: [0.2, 0.4] as [number, number],
+};
+
+const clamp = (v: number, lo: number, hi: number) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
+const mapValues = <T extends Record<string, number>>(o: T, f: (v: number) => number): T =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [k, f(v)])) as T;
+
+export function enforceSafety(c: EngineConfig): EngineConfig {
+  const L = SAFETY_LIMITS;
+  return {
+    ...c,
+    goals: {
+      ...c.goals,
+      cutDeficitPct: mapValues(c.goals.cutDeficitPct, (v) => clamp(v, 0, L.maxDeficitPct)),
+      recompDeficitPct: mapValues(c.goals.recompDeficitPct, (v) => clamp(v, 0, L.maxDeficitPct)),
+      maxWeeklyLossPct: mapValues(c.goals.maxWeeklyLossPct, (v) => clamp(v, 0.1, L.maxWeeklyLossPct)),
+      surplusPct: mapValues(c.goals.surplusPct, (v) => clamp(v, 0, L.maxSurplusPct)),
+      minKcal: {
+        male: Math.max(L.minKcalFloor.male, c.goals.minKcal.male || 0),
+        female: Math.max(L.minKcalFloor.female, c.goals.minKcal.female || 0),
+      },
+    },
+    macros: {
+      ...c.macros,
+      proteinPerKg: mapValues(c.macros.proteinPerKg, (v) => clamp(v, ...L.proteinPerKg)),
+      fatPct: mapValues(c.macros.fatPct, (v) => clamp(v, ...L.fatPctRange)),
+      fatMinPerKg: mapValues(c.macros.fatMinPerKg, (v) => Math.max(L.fatMinPerKgFloor, v || 0)),
+    },
+  };
+}
+
+/**
+ * Valide une surcharge de règles saisie dans l'administration :
+ * clés inconnues, types différents des valeurs par défaut, valeurs hors garde-fous.
+ */
+export function validateRules(overrides: unknown): string[] {
+  const errors: string[] = [];
+  if (overrides === null) return errors;
+  if (typeof overrides !== "object" || Array.isArray(overrides)) return ["La configuration doit être un objet JSON."];
+  const walk = (base: unknown, over: unknown, path: string) => {
+    if (over === undefined) return;
+    if (base === undefined) {
+      errors.push(`Clé inconnue : ${path}`);
+      return;
+    }
+    if (Array.isArray(base)) {
+      if (!Array.isArray(over)) errors.push(`${path} doit être une liste.`);
+      return;
+    }
+    if (typeof base === "object" && base !== null) {
+      if (typeof over !== "object" || over === null || Array.isArray(over)) {
+        errors.push(`${path} doit être un objet.`);
+        return;
+      }
+      const baseObj = base as Record<string, unknown>;
+      // Les tables indexées par des nombres (ex. minutes) acceptent de nouvelles clés
+      const open = Object.keys(baseObj).every((k) => /^\d+$/.test(k));
+      for (const [k, v] of Object.entries(over as Record<string, unknown>)) {
+        if (open && !(k in baseObj)) continue;
+        walk(baseObj[k], v, path ? `${path}.${k}` : k);
+      }
+      return;
+    }
+    if (typeof base !== typeof over) errors.push(`${path} doit être de type ${typeof base}.`);
+  };
+  walk(DEFAULT_ENGINE_CONFIG, overrides, "");
+  if (errors.length) return errors;
+  const merged = (() => {
+    const m = (base: unknown, over: unknown): unknown => {
+      if (over === undefined || over === null || typeof base !== "object" || base === null || Array.isArray(base)) return over ?? base;
+      const out: Record<string, unknown> = { ...(base as Record<string, unknown>) };
+      for (const [k, v] of Object.entries(over as Record<string, unknown>)) out[k] = m((base as Record<string, unknown>)[k], v);
+      return out;
+    };
+    return m(DEFAULT_ENGINE_CONFIG, overrides) as EngineConfig;
+  })();
+  const safe = enforceSafety(merged);
+  const diff = (a: unknown, b: unknown, path: string) => {
+    if (typeof a === "number" && typeof b === "number") {
+      if (a !== b) errors.push(`${path} = ${a} est hors des garde-fous (ramené à ${b}).`);
+      return;
+    }
+    if (a && b && typeof a === "object" && typeof b === "object") {
+      for (const k of Object.keys(b as object)) diff((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], path ? `${path}.${k}` : k);
+    }
+  };
+  diff({ goals: merged.goals, macros: merged.macros }, { goals: safe.goals, macros: safe.macros }, "");
+  return errors;
 }
 
 export type { DeepPartial };

@@ -147,3 +147,20 @@ describe("gamification et coach", () => {
     expect(alt).toMatch(/Alternatives/);
   });
 });
+
+describe("adhérence et nouveaux utilisateurs", () => {
+  it("ne pénalise pas les jours antérieurs au plan ni ne déclare une baisse de rythme le premier jour", async () => {
+    const { adherence, motivationInsight } = await import("@/lib/engine");
+    const { makeQ, content, cfg } = await import("./fixtures");
+    const q = makeQ();
+    const plan = generatePlan(q, content, cfg, new Date("2026-12-14T08:00:00"));
+    const today = new Date("2026-12-14T18:00:00");
+    const fresh = { ...plan, createdAt: "2026-12-14T08:00:00.000Z" };
+    const w = [{ id: "w1", dayId: "FB_A", date: "2026-12-14", durationMin: 45, exercises: [] }];
+    const a = adherence(fresh, [], w as never, [], today, 14);
+    expect(a.workoutsPlanned).toBeLessThanOrEqual(1);
+    expect(a.score).toBe(100);
+    expect(motivationInsight({ progress: [], workouts: w as never, foodLogs: [] }, fresh, q, today).struggling).toBe(false);
+    expect(adherence(fresh, [], [], [], today, 14).score).toBe(100);
+  });
+});

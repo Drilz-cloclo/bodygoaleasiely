@@ -1,0 +1,78 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Clock, Repeat } from "lucide-react";
+import { Badge, Button } from "@/components/ui";
+import { useApp } from "@/components/providers/AppProvider";
+import { DAY_SHORT } from "@/lib/labels";
+import type { PrescribedExercise, TrainingProgram } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { SwapDialog } from "./SwapDialog";
+
+const ROLE_LABEL = { main: "Principal", secondary: "Secondaire", accessory: "Accessoire" } as const;
+
+export function restLabel(sec: number) {
+  return sec >= 60 ? `${Math.floor(sec / 60)} min${sec % 60 ? ` ${sec % 60}` : ""}` : `${sec} s`;
+}
+
+export function WeekStrip({ program, todayIndex }: { program: TrainingProgram; todayIndex?: number }) {
+  return (
+    <div className="grid grid-cols-7 gap-1.5">
+      {program.weeklySchedule.map((dayId, i) => {
+        const d = program.days.find((x) => x.id === dayId);
+        return (
+          <div key={i} className={cn("rounded-xl border px-1.5 py-2 text-center", d ? "border-accent/30 bg-accent/[0.06]" : "border-border bg-surface-2", todayIndex === i && "ring-2 ring-accent/60")}>
+            <p className="text-[10px] text-muted">{DAY_SHORT[i]}</p>
+            <p className={cn("mt-0.5 truncate text-[11px] font-semibold", d ? "text-fg" : "text-subtle")}>{d ? d.name.replace(/^Séance\s*/i, "") : "Repos"}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ProgramDays({ program, editable = false }: { program: TrainingProgram; editable?: boolean }) {
+  const { content } = useApp();
+  const byId = useMemo(() => new Map(content.exercises.map((e) => [e.id, e])), [content.exercises]);
+  const [swap, setSwap] = useState<{ dayId: string; slot: PrescribedExercise } | null>(null);
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      {program.days.map((d) => (
+        <div key={d.id} className="rounded-2xl border border-border bg-surface-2 p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-semibold">{d.name}</p>
+              <p className="text-xs text-muted">{d.focus}</p>
+            </div>
+            <Badge>
+              <Clock className="h-3 w-3" /> ≈ {d.estimatedMinutes} min
+            </Badge>
+          </div>
+          <ul className="mt-3 divide-y divide-border">
+            {d.exercises.map((p) => {
+              const e = byId.get(p.exerciseId);
+              return (
+                <li key={p.slotId} className="flex items-center gap-3 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">{e?.name ?? p.exerciseId}</p>
+                    <p className="text-[11px] text-muted">
+                      {p.sets} × {p.repRange[0] === p.repRange[1] ? p.repRange[0] : `${p.repRange[0]}–${p.repRange[1]}`}
+                      {e?.loadType === "time" ? " s" : ""} · RIR {p.rir} · repos {restLabel(p.restSec)} · <span className="text-subtle">{ROLE_LABEL[p.role]}</span>
+                    </p>
+                  </div>
+                  {editable && (
+                    <Button variant="ghost" size="icon" aria-label={`Remplacer ${e?.name ?? "l'exercice"}`} onClick={() => setSwap({ dayId: d.id, slot: p })}>
+                      <Repeat />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {d.conditioning && <p className="mt-2 rounded-lg bg-surface-3 px-3 py-2 text-[11px] text-muted">{d.conditioning}</p>}
+        </div>
+      ))}
+      {editable && <SwapDialog dayId={swap?.dayId ?? ""} slot={swap?.slot ?? null} onClose={() => setSwap(null)} />}
+    </div>
+  );
+}

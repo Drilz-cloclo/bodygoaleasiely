@@ -171,3 +171,26 @@ describe("plan complet et sécurité", () => {
     expect(p.age).toBe(30);
   });
 });
+
+describe("calorieBounds", async () => {
+  const { calorieBounds, generatePlan, DEFAULT_ENGINE_CONFIG } = await import("@/lib/engine");
+  const { PHYSICAL_MODELS } = await import("@/data/physicalModels");
+  const { EXERCISES } = await import("@/data/exercises");
+  const content = { models: PHYSICAL_MODELS, exercises: EXERCISES };
+  it("ne descend jamais sous le métabolisme de base ni le minimum par sexe", () => {
+    const q = makeQ({ sex: "female", weightKg: 52, heightCm: 160 });
+    const plan = generatePlan(q, content, DEFAULT_ENGINE_CONFIG, TODAY);
+    const b = calorieBounds(q, plan, DEFAULT_ENGINE_CONFIG);
+    expect(b.min).toBeGreaterThanOrEqual(1200);
+    expect(b.min).toBeGreaterThanOrEqual(plan.energy.bmrUsed);
+    expect(b.max).toBeGreaterThan(b.min);
+  });
+  it("limite le déficit à 10 % en cas d'antécédent de TCA et l'interdit en cas de grossesse", () => {
+    const qa = makeQ({ medical: ["eating_disorder_history"], currentBody: "overweight", goal: "fat_loss" });
+    const pa = generatePlan(qa, content, DEFAULT_ENGINE_CONFIG, TODAY);
+    expect(calorieBounds(qa, pa, DEFAULT_ENGINE_CONFIG).min).toBeGreaterThanOrEqual(Math.round(pa.energy.tdee * 0.9) - 10);
+    const qp = makeQ({ sex: "female", medical: ["pregnancy"] });
+    const pp = generatePlan(qp, content, DEFAULT_ENGINE_CONFIG, TODAY);
+    expect(calorieBounds(qp, pp, DEFAULT_ENGINE_CONFIG).min).toBeGreaterThanOrEqual(pp.energy.tdee - 10);
+  });
+});

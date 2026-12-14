@@ -1,36 +1,116 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# BodyGoalEasiely
 
-## Getting Started
+Application web de transformation physique pour adultes (18 ans et plus), hommes et femmes.
+L'utilisateur choisit son **physique actuel** et son **physique visé** sur des modèles visuels, répond à un questionnaire de 2 à 3 minutes,
+et obtient un plan complet : calories, macros, programme d'entraînement, menus, liste de courses et suivi.
 
-First, run the development server:
+Les calculs viennent d'un **moteur algorithmique déterministe** fondé sur des formules publiées (voir `ALGORITHM_RULES.md` et
+`SCIENTIFIC_REFERENCES.md`). L'IA générative n'intervient que dans le coach conversationnel (forfait Elite), pour expliquer : elle ne calcule rien.
+
+> BodyGoalEasiely ne fait pas de diagnostic, ne garantit aucun résultat et n'applique jamais de régime extrême.
+
+## Fonctionnalités
+
+| Espace | Contenu |
+|---|---|
+| Accueil (`/`) | Présentation, méthode, forfaits, FAQ |
+| Questionnaire (`/onboarding`) | 35 écrans, une question par écran, sauvegarde automatique, questions conditionnelles, alertes de sécurité |
+| Bilan (`/bilan`) | Analyse, hypothèses et limites, calories et macros ajustables dans des bornes sûres, programme modifiable avant validation |
+| Tableau de bord (`/app`) | Poids et moyenne 7 jours, calories, macros, pas, séances, records, sommeil, régularité, recalibrage |
+| Entraînement (`/app/training`) | Programme, mésocycle et décharge, saisie des séries (charge, répétitions, RIR), minuterie de repos, records, historique, bibliothèque d'exercices, remplacement d'exercice |
+| Nutrition (`/app/nutrition`) | Menus du jour et de la semaine, recettes, journal, base d'aliments + Open Food Facts, aliments et recettes personnels, remplacement intelligent, liste de courses et budget |
+| Progrès (`/app/progress`) | Courbes, tour de taille, photos privées, comparateur avant/après, bilans hebdomadaire et mensuel |
+| Coach (`/app/coach`) | Coach IA fondé sur les données réelles ; repli automatique sur l'analyse du moteur |
+| Objectifs (`/app/goals`) | Objectifs du jour, défis de la semaine, badges, niveaux, série avec joker, propositions d'allègement |
+| Paramètres (`/app/settings`) | Profil, consentements, export JSON, suppression du compte, rappels, abonnement |
+| Administration (`/admin`) | Utilisateurs et forfaits, exercices, aliments, recettes, modèles et images, références, règles du moteur |
+
+Forfaits : **Free** (questionnaire, programme initial, calories et macros, suivi de base), **Premium** (menus, recettes, courses,
+statistiques complètes, recalibrage automatique, personnalisation), **Elite** (coach IA, analyses approfondies, programmes spécialisés,
+photos et comparateur). La répartition se modifie dans `src/lib/features.ts`.
+
+## Démarrage rapide (mode local, sans aucun service)
+
+```bash
+npm install
+```
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Ouvrir http://localhost:3000. Sans variable d'environnement, l'application fonctionne en **mode local** : les données restent dans le
+navigateur (localStorage et IndexedDB pour les photos). L'utilisateur local est administrateur et peut changer de forfait librement
+(démonstration), ce qui permet de tester toutes les fonctionnalités.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Commande | Rôle |
+|---|---|
+| `npm run dev` | Serveur de développement |
+| `npm run build` puis `npm start` | Build et serveur de production |
+| `npm test` | Tests unitaires et base de données (Vitest + PGlite) |
+| `npm run typecheck` | Vérification TypeScript |
+| `npm run lint` | ESLint |
+| `npm run db:seed:generate` | Régénère `supabase/seed.sql` à partir des contenus de `src/data` |
 
-## Learn More
+## Configuration des services
 
-To learn more about Next.js, take a look at the following resources:
+Toutes les variables sont décrites dans `.env.example` (à copier en `.env.local`). Les clés secrètes ne sont lues que par les routes
+serveur ; aucune n'est préfixée `NEXT_PUBLIC_`, et la route `/api/status` n'indique que leur présence.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Supabase (comptes, base de données, photos)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Créer un projet sur supabase.com (offre gratuite suffisante pour démarrer).
+2. Exécuter `supabase/migrations/20261214000000_init.sql` (éditeur SQL, ou `supabase db push` avec la CLI).
+3. Exécuter `supabase/seed.sql` pour charger exercices, aliments, recettes, modèles et références.
+4. Renseigner `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` et `SUPABASE_SERVICE_ROLE_KEY`.
+5. Créer son compte dans l'application, puis se donner le rôle administrateur dans l'éditeur SQL :
+   `update public.profiles set role = 'admin' where id = '<identifiant de l'utilisateur>';`
 
-## Deploy on Vercel
+Le bucket `progress-photos` est privé ; chaque utilisateur n'accède qu'à son dossier, via des liens signés temporaires.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Coach IA (Anthropic)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- Production : définir `ANTHROPIC_API_KEY` côté serveur (clé créée dans la console Anthropic).
+- Développement local sans clé : se connecter avec `ant auth login` (compte Claude Console), puis définir `COACH_LLM_ENABLED=1`.
+- Modèle : `claude-opus-5-5` par défaut, modifiable avec `COACH_MODEL`.
+- Le **repli côté serveur** est activé (`fallbacks: "default"`) : si le modèle principal décline une demande, l'API la reroute vers un
+  autre modèle. Si la réponse reste un refus, l'application affiche l'analyse du moteur à la place.
+- Sans configuration, le coach répond avec l'analyse du moteur à règles, clairement signalée comme telle.
+
+### Stripe (facultatif)
+
+1. Créer deux prix récurrents mensuels (Premium, Elite) et renseigner `STRIPE_PRICE_PREMIUM`, `STRIPE_PRICE_ELITE`, `STRIPE_SECRET_KEY`.
+2. Créer un webhook vers `https://<domaine>/api/stripe/webhook` avec les événements `checkout.session.completed`,
+   `customer.subscription.updated` et `customer.subscription.deleted` ; renseigner `STRIPE_WEBHOOK_SECRET`.
+3. Activer le portail client Stripe (résiliation, moyen de paiement).
+
+Sans Stripe, un administrateur attribue les forfaits depuis `/admin`. L'intégration utilise l'API REST de Stripe (aucune dépendance) et
+vérifie la signature HMAC de chaque webhook.
+
+### Open Food Facts
+
+Recherche gratuite activée par défaut, sans donnée personnelle (seul le texte recherché est envoyé). `OFF_DISABLED=1` la désactive.
+Si le service est injoignable, l'application le signale et propose la base locale ou la saisie manuelle.
+
+## Sécurité et données personnelles
+
+- Row Level Security sur toutes les tables ; un déclencheur empêche un utilisateur de modifier son rôle ou son forfait.
+- Consentements explicites et horodatés (données de santé, photos, rappels) ; retirer le consentement photos supprime les photos.
+- Photos redimensionnées et réencodées dans le navigateur avant envoi (métadonnées EXIF, dont GPS, supprimées).
+- Export JSON complet et suppression définitive du compte (données, photos, identifiant de connexion, résiliation Stripe).
+- Garde-fous caloriques non administrables (voir `ALGORITHM_RULES.md`).
+- Pages légales à compléter avec l'identité de l'éditeur avant mise en production : `/legal/privacy`, `/legal/terms`.
+
+## Documentation
+
+- `ARCHITECTURE.md` : structure, flux de données, choix techniques
+- `DATABASE_SCHEMA.md` : tables, politiques d'accès, stockage
+- `ALGORITHM_RULES.md` : toutes les règles du moteur et leurs paramètres
+- `SCIENTIFIC_REFERENCES.md` : sources et limites
+- `ROADMAP.md` : suite du projet
+
+## Stack
+
+Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · composants de style shadcn/ui · Supabase · Recharts · Zod · Vitest.

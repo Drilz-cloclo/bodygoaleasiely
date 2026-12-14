@@ -146,7 +146,9 @@ export function motivationInsight(a: Activity, plan: GeneratedPlan, q: Questionn
   const adh14 = adherence(plan, a.progress, a.workouts, a.foodLogs, today, 14);
   const lastWorkout = a.workouts.map((w) => w.date).sort().pop();
   const daysSince = lastWorkout ? daysBetween(lastWorkout, toISODate(today)) : null;
-  const hasHistory = a.workouts.length > 0 || a.progress.length > 3;
+  // Au moins une semaine de plan avant de parler de baisse de rythme
+  const planAgeDays = plan.createdAt ? daysBetween(plan.createdAt.slice(0, 10), toISODate(today)) : 0;
+  const hasHistory = planAgeDays >= 7 && (a.workouts.length > 0 || a.progress.length > 3);
   const struggling = hasHistory && (adh14.score < 50 || (daysSince !== null && daysSince >= 9));
   const tone = (enc: string, dem: string) => (q.coachTone === "encouraging" ? enc : dem);
   if (!struggling) {
@@ -173,10 +175,20 @@ export function motivationInsight(a: Activity, plan: GeneratedPlan, q: Questionn
   };
 }
 
+const MOTIVE_TEXT: Record<string, string> = {
+  health: "prendre soin de ta santé",
+  confidence: "gagner en confiance",
+  appearance: "te sentir bien dans ton corps",
+  energy: "avoir plus d'énergie",
+  performance: "progresser dans ton sport",
+  event: "être prêt·e pour ton événement",
+  mental: "te sentir mieux au quotidien",
+};
+
 export function personalizedMessage(q: Questionnaire, tone: CoachTone, hour: number): string {
   const name = q.firstName;
-  const motive = q.motivations[0];
+  const motive = q.motivations.map((m) => MOTIVE_TEXT[m]).find(Boolean);
   const greet = hour < 12 ? "Bonjour" : hour < 18 ? "Bon après-midi" : "Bonsoir";
-  if (tone === "demanding") return `${greet} ${name}. ${motive ? `Tu l'as dit : « ${motive} ». ` : ""}Aujourd'hui, on exécute le plan.`;
-  return `${greet} ${name} ! ${motive ? `Garde en tête ton « pourquoi » : ${motive.toLowerCase()}. ` : ""}Chaque petite action compte.`;
+  if (tone === "demanding") return `${greet} ${name}. ${motive ? `Ton objectif : ${motive}. ` : ""}Aujourd'hui, on exécute le plan.`;
+  return `${greet} ${name} ! ${motive ? `Garde en tête ton « pourquoi » : ${motive}. ` : ""}Chaque petite action compte.`;
 }

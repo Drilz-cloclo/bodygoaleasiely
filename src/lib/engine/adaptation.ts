@@ -171,17 +171,23 @@ export interface Adherence {
 /** Adhérence sur les 7 derniers jours. Les composantes non suivies ne pénalisent pas l'utilisateur. */
 export function adherence(plan: GeneratedPlan, progress: ProgressLog[], workouts: WorkoutSessionLog[], foodLogs: FoodLogEntry[], today = new Date(), days = 7): Adherence {
   const end = toISODate(today);
+  // La fenêtre ne remonte pas avant le début du plan : un nouvel utilisateur n'est pas jugé
+  // sur des jours où il n'avait pas encore de programme.
+  const planAge = plan.createdAt ? daysBetween(plan.createdAt.slice(0, 10), end) + 1 : days;
+  days = Math.max(1, Math.min(days, planAge));
   const inWindow = (d: string) => daysBetween(d, end) >= 0 && daysBetween(d, end) < days;
   const workoutsDone = new Set(workouts.filter((w) => inWindow(w.date)).map((w) => w.date)).size;
-  const workoutsPlanned = Math.round((plan.training.daysPerWeek * days) / 7);
+  const workoutsPlanned = Math.floor((plan.training.daysPerWeek * days) / 7);
   const foodDays = new Set(foodLogs.filter((f) => inWindow(f.date)).map((f) => f.date)).size;
   const weighIns = progress.filter((p) => inWindow(p.date) && p.weightKg).length;
   const stepLogs = progress.filter((p) => inWindow(p.date) && typeof p.steps === "number");
   const stepsDaysMet = stepLogs.filter((p) => (p.steps ?? 0) >= plan.stepsTarget * 0.9).length;
 
-  const parts: number[] = [Math.min(1, workoutsDone / Math.max(1, workoutsPlanned))];
+  const parts: number[] = [];
+  if (workoutsPlanned > 0 || workoutsDone > 0) parts.push(Math.min(1, workoutsDone / Math.max(1, workoutsPlanned)));
   if (foodDays > 0) parts.push(Math.min(1, foodDays / days));
   if (stepLogs.length > 0) parts.push(stepsDaysMet / stepLogs.length);
-  const score = Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100);
+  // Rien d'attendu ni de noté sur la période (premier jour) : pas de pénalité
+  const score = parts.length ? Math.round((parts.reduce((a, b) => a + b, 0) / parts.length) * 100) : 100;
   return { score, workoutsDone, workoutsPlanned, foodDays, weighIns, stepsDaysMet, stepsDaysLogged: stepLogs.length };
 }

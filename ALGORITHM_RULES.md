@@ -1,0 +1,151 @@
+# Règles du moteur algorithmique
+
+Le moteur (`src/lib/engine`) est déterministe et n'utilise pas d'IA générative. Les paramètres chiffrés sont dans
+`src/lib/engine/config.ts` (`DEFAULT_ENGINE_CONFIG`) et peuvent être surchargés depuis `/admin` → Règles du moteur, **dans la limite
+de garde-fous non modifiables** (`SAFETY_LIMITS`). Les références citées sont détaillées dans `SCIENTIFIC_REFERENCES.md`.
+Toutes les valeurs produites sont des **estimations**, affichées comme telles avec leurs hypothèses.
+
+## 1. Composition corporelle (`body.ts`)
+
+Ordre de priorité :
+
+| Source | Méthode | Incertitude | Confiance | Katch-McArdle utilisable |
+|---|---|---|---|---|
+| Mesure DEXA déclarée | valeur déclarée | ±2 points | haute | oui |
+| Mesure par plis cutanés | valeur déclarée | ±3,5 | haute | oui |
+| Impédancemétrie | valeur déclarée | ±5 | moyenne | non |
+| Tour de taille + cou (+ hanches chez la femme) | US Navy (Hodgdon & Beckett 1984) | ±3,5 | moyenne | oui |
+| Silhouette choisie + IMC | moyenne pondérée : 60 % repère visuel, 40 % Deurenberg (80/20 si profil très musclé, car l'IMC surestime la graisse) | demi-fourchette du modèle + 2, élargie si désaccord | moyenne, faible si écart > 8 points | non |
+| IMC seul (« Je ne sais pas ») | Deurenberg 1991 : 1,2 × IMC + 0,23 × âge − 10,8 × sexe − 5,4 | ±5 | faible | non |
+
+La silhouette n'est jamais utilisée seule. Résultat borné entre 4 et 60 %. Masse maigre = poids × (1 − MG).
+
+## 2. Dépense énergétique (`energy.ts`)
+
+- **Métabolisme de base** : Katch-McArdle (370 + 21,6 × masse maigre) si la masse grasse est fiable (DEXA, plis, Navy) ;
+  sinon Mifflin-St Jeor (10 × poids + 6,25 × taille − 5 × âge + 5 homme / −161 femme).
+- **Activité hors sport (NEAT)** : moyenne du niveau déclaré (1,2 / 1,3 / 1,4 / 1,55) et du niveau de pas (1,2 / 1,3 / 1,4 / 1,5),
+  + 0,05 travail debout ou + 0,10 travail physique, plafonnée à 1,7.
+- **Sport** : MET nets (3,5 musculation, 5,5 endurance ; Compendium 2011) × 3,5 × poids / 200 kcal/min,
+  × 85 % de la durée de séance × séances par semaine / 7.
+- **TDEE** = métabolisme × NEAT + sport, affiché avec une fourchette de ±10 %.
+
+## 3. Stratégie (phase nutritionnelle)
+
+Seuils de masse grasse : homme sec 12 %, élevé 25 %, très sec 9 %, limite de prise de masse 20 % ; femme 20 / 33 / 17 / 30 %.
+
+| Objectif déclaré | Phase |
+|---|---|
+| Perte de graisse | Déficit, sauf profil déjà très sec → maintien (avertissement) |
+| Prise de muscle | Léger surplus, sauf MG ≥ limite de prise de masse → recomposition d'abord |
+| Recomposition | Léger déficit ou maintien selon la MG |
+| Force / endurance | Maintien, recomposition si MG élevée |
+
+L'objectif de l'utilisateur est respecté, sauf s'il est contre-productif ; la décision est alors expliquée dans le bilan.
+
+## 4. Calories et macros
+
+- **Déficit** : 22 % (MG élevée), 20 % (normale), 15 % (sec) du TDEE, plafonné à une perte de 1,0 / 0,75 / 0,5 % du poids par semaine
+  (7 700 kcal par kg ; Hall 2011, Garthe 2011, Helms 2014).
+- **Surplus** : 10 % débutant, 7 % intermédiaire, 5 % avancé (Iraki 2019).
+- **Recomposition** : −12 % (MG élevée), −5 % (normale), 0 % (sec).
+- **Plancher** : jamais sous max(1 500 kcal homme / 1 200 kcal femme, métabolisme de base).
+- **Protéines** (Morton 2018, Jäger 2017, Helms 2014) : déficit 2,0 g/kg (2,3 si sec), prise de muscle 1,8, recomposition 2,0,
+  maintien 1,8, endurance 1,6. Au-delà d'un IMC de 27, calcul sur un poids ajusté = poids idéal (IMC 25) + 25 % de l'excédent.
+- **Lipides** : 25 à 28 % des calories selon la phase, minimum 0,6 g/kg (homme) / 0,7 g/kg (femme), maximum 35 %.
+- **Glucides** : le reste ; en endurance, au moins 4 g/kg en réduisant les lipides jusqu'à leur minimum.
+- **Fibres** : 14 g / 1 000 kcal, minimum 25 g. **Eau** : 35 ml/kg + 500 ml par heure d'entraînement.
+- **Pas** : objectif selon le niveau actuel (6 000 à 12 000), + 1 000 en déficit.
+- **Variation attendue** affichée en fourchette (ex. perte de 0,6 à 1,0 fois la valeur théorique).
+
+### Ajustement manuel (`calorieBounds`)
+
+Dans le bilan et les paramètres, les calories ne peuvent être réglées qu'entre : minimum = plancher ci-dessus, porté à 90 % du TDEE
+en cas d'antécédent de TCA et au TDEE en cas de grossesse ou d'IMC < 18,5 ; maximum = 120 % du TDEE.
+Un avertissement apparaît au-delà de 1 % de variation de poids par semaine.
+
+## 5. Garde-fous non administrables (`SAFETY_LIMITS`)
+
+Appliqués à toute configuration, même modifiée par un administrateur (`enforceSafety`) ; l'éditeur de règles refuse les valeurs hors bornes :
+
+| Paramètre | Limite |
+|---|---|
+| Calories minimales | ≥ 1 500 (homme), ≥ 1 200 (femme) |
+| Déficit | ≤ 25 % du TDEE |
+| Perte maximale | ≤ 1 % du poids par semaine |
+| Surplus | ≤ 15 % |
+| Protéines | 1,2 à 2,5 g/kg |
+| Lipides | 20 à 40 % des calories, ≥ 0,5 g/kg |
+
+## 6. Sécurité (`assessSafety`)
+
+Grossesse ou post-partum : aucun déficit, avis de la sage-femme ou du médecin. Antécédent cardiaque, diabète, chirurgie récente :
+avis médical indispensable. Antécédent de TCA : déficit limité, accompagnement recommandé. Hypertension, autre condition, blessures,
+âge ≥ 65 ans, IMC ≥ 35, sommeil < 6 h : précautions affichées. IMC < 18,5 avec objectif de perte : la perte est refusée.
+L'application ne pose aucun diagnostic et oriente vers un professionnel de santé.
+
+## 7. Délai estimé (`timeline.ts`)
+
+- **Perte de graisse** : poids cible = masse maigre / (1 − MG cible médiane) ; durée = graisse à perdre / rythme du plan
+  (borne haute avec 65 % d'adhérence et 10 % de marge).
+- **Muscle** : années d'entraînement généralement nécessaires pour le physique visé, moins un crédit selon l'expérience
+  (0 à 6 ans, plafonné par le niveau), × 1,15 après 40 ans, × 1,3 après 55 ans, × 1,1 à 1,3 si peu de séances.
+- Les deux phases se chevauchent partiellement. Faisabilité : réaliste (≤ 1 an), ambitieuse (≤ 3 ans), long terme (> 3 ans).
+- Notes systématiques : pas de promesse, génétique, physique de compétition, niveau très sec, cycle menstruel, âge.
+
+## 8. Entraînement (`training.ts`)
+
+- **Split** selon les jours disponibles : 2-3 jours full body ; 4 jours haut/bas (variante force) ; 5 jours haut/bas + full body
+  (débutant) ou haut/bas + push/pull/legs ; 6 jours haut/bas ×3 (débutant), Arnold split (avancé, objectif esthétique) ou PPL ×2 ;
+  endurance : hybride force + cardio zone 2 et intervalles.
+- **Choix des exercices** : matériel disponible (salle, maison équipée, poids du corps), blessures (contre-indications exclues),
+  difficulté adaptée au niveau, variété dans la semaine, mouvements de repli si aucun exercice ne convient.
+- **Séries, répétitions, repos** : hypertrophie / perte de graisse : principal 6-10 (8-12 débutant), 150 s ; secondaire 8-12, 120 s ;
+  isolation 10-15, 75 s. Force : 3-5 (5-8 débutant), 210 s. Endurance : 10-20, 45-75 s.
+  Séries : 3-4 (2-3 débutant). RIR de départ selon le niveau.
+- **Volume hebdomadaire** visé par muscle : 8-12 séries (débutant), 10-16 (intermédiaire), 12-20 (avancé) (Schoenfeld 2017),
+  × facteur de récupération : sommeil < 6 h (× 0,85), âge > 55 ans (× 0,9), déficit (× 0,95), travail physique (× 0,95).
+- **Durée** : la séance respecte le temps disponible (échauffement + 45 s par série + repos) : on retire d'abord des séries
+  d'isolation, puis un exercice d'isolation, puis on raccourcit les repos (jamais sous 60 s).
+- **Remplacement** : alternatives de même mouvement compatibles avec le matériel et les blessures.
+
+## 9. Progression et fatigue (`progression.ts`)
+
+- **Double progression** : si toutes les séries atteignent le haut de la fourchette, charge + 5 % (bas du corps, minimum 2,5 kg)
+  ou + 2,5 % (haut du corps, minimum 1 kg), arrondie au matériel ; sinon + 1 répétition. Deux séances de suite sous la fourchette :
+  − 8 %. Poids du corps : variante plus difficile, tempo ou lest.
+- **1RM estimé** : Epley, charge × (1 + répétitions / 30). Records : meilleur 1RM estimé, charge et répétitions.
+- **Mésocycle** de 5 semaines : RIR décroissant (ex. intermédiaire 3-2-2-1), 5e semaine de décharge à 60 % des séries.
+- **Forme du jour** : (sommeil + (6 − courbatures) + énergie) / 3. ≥ 3,5 : inchangé ; 2,5-3,5 : une série de moins en isolation ;
+  < 2,5 : une série de moins partout et + 1 RIR.
+- **Baisse de performance** : 1RM estimé de la dernière séance < 95 % de la moyenne des deux précédentes sur au moins deux exercices
+  → proposition de décharge.
+
+## 10. Suivi et recalibrage (`adaptation.ts`)
+
+- **Poids** : moyenne mobile sur 7 jours ; tendance par régression linéaire sur 21-28 jours. Les fluctuations quotidiennes ne sont
+  jamais pénalisées.
+- **Recalibrage** : au moins 14 jours et 8 pesées. Avec au moins 10 jours de journal complets (≥ 50 % de la cible) :
+  TDEE observé = apport moyen − pente × 7 700 / 7, mélangé à l'estimation initiale (poids des données réelles 20 à 70 % selon la quantité).
+  Sinon, règles de vitesse : déficit trop lent (> −0,25 %/sem.) → −150 kcal, trop rapide (< −1,1 %/sem.) → +150 ;
+  prise de masse < 0,1 %/sem. → +150, au-dessus du maximum du niveau → −100 ; maintien hors de [−0,75 ; +0,25] %/sem. → ±100.
+  Pas plus de ±200 kcal par ajustement, jamais sous le plancher, aucun changement si |écart| < 50 kcal. En déficit, alternative proposée :
+  + 1 500 pas par jour. L'utilisateur applique ou garde ses calories (Premium).
+- **Adhérence** : moyenne des séances faites / prévues, jours de journal et jours d'objectif de pas atteints, **à partir de la date de
+  début du plan** (un nouvel utilisateur n'est pas jugé sur les jours précédents). Ne pas tenir de journal alimentaire ne pénalise pas.
+
+## 11. Nutrition pratique (`mealPlanner.ts`)
+
+- Aliments filtrés selon le régime (omnivore, végétarien, végétalien, pescétarien, halal, sans porc), les allergies et les rejets.
+- Répartition des calories selon le nombre de repas ; recettes compatibles choisies avec variété.
+- **Mise à l'échelle** : les ingrédients sont regroupés par rôle (protéines, glucides, lipides) et ajustés par moindres carrés pondérés
+  sous bornes (× 0,35 à × 3,2) pour approcher la cible du repas.
+- **Remplacement intelligent** : aliment de même rôle et compatible, quantité équivalente sur le macronutriment principal.
+- **Courses** : agrégation par aliment, coût estimé à partir de prix indicatifs (€/kg) affichés comme estimation.
+- Aliments Open Food Facts : refusés si valeurs incomplètes ou incohérentes (kcal vs macros), conversion kJ → kcal.
+
+## 12. Motivation sans culpabilisation (`gamification.ts`)
+
+XP : séance 50, journée de journal 10, objectif de pas 10, pesée 5, point du jour 5 ; niveaux progressifs. Série de jours actifs avec
+un joker par semaine. Défis hebdomadaires, badges. Après au moins une semaine de plan, si l'adhérence sur 14 jours est < 50 % ou sans
+séance depuis 9 jours, le coach propose d'alléger (moins de séances, séances de 30 min, objectif de pas réduit) au lieu de reprocher.
