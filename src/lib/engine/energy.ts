@@ -1,0 +1,234 @@
+import type {
+  BodyCompositionEstimate,
+  EnergyEstimate,
+  Level,
+  NutritionTargets,
+  Phase,
+  PhysicalModel,
+  Questionnaire,
+  Sex,
+  StrategyDecision,
+} from "@/lib/types";
+import type { EngineConfig } from "./config";
+import { bmi } from "./body";
+import { findModel } from "@/data/physicalModels";
+
+const r = Math.round;
+
+/** Mifflin-St Jeor (1990) : 10P + 6,25T − 5A + 5 (H) / −161 (F) */
+export function mifflinStJeor(sex: Sex, weightKg: number, heightCm: number, age: number): number {
+  return 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === "male" ? 5 : -161);
+}
+
+/** Katch-McArdle : 370 + 21,6 × masse maigre (kg) */
+export function katchMcArdle(leanMassKg: number): number {
+  return 370 + 21.6 * leanMassKg;
+}
+
+export function nonExercisePal(q: Questionnaire, cfg: EngineConfig): number {
+  const e = cfg.energy;
+  const declared = e.palDeclared[q.dailyActivity];
+  const steps = e.palSteps[q.steps];
+  return Math.min(e.palCap, (declared + steps) / 2 + e.jobBonus[q.jobType]);
+}
+
+export function exerciseKcalPerDay(q: Questionnaire, cfg: EngineConfig): number {
+  const netMet = q.goal === "endurance" ? cfg.energy.netMet.endurance : cfg.energy.netMet.strength;
+  // kcal/min = MET × 3,5 × poids / 200 (ACSM) ; séance effective ≈ 85 % de la durée (repos, transitions)
+  const perMin = (netMet * 3.5 * q.weightKg) / 200;
+  const weekly = perMin * q.sessionMinutes * 0.85 * q.daysPerWeek;
+  return weekly / 7;
+}
+
+export function estimateEnergy(q: Questionnaire, age: number, comp: BodyCompositionEstimate, cfg: EngineConfig): EnergyEstimate {
+  const bmrMifflin = mifflinStJeor(q.sex, q.weightKg, q.heightCm, age);
+  const bmrKatch = comp.katchReliable ? katchMcArdle(comp.leanMassKg) : undefined;
+  const bmrUsed = bmrKatch ?? bmrMifflin;
+  const pal = nonExercisePal(q, cfg);
+  const ex = exerciseKcalPerDay(q, cfg);
+  const tdee = bmrUsed * pal + ex;
+  const u = cfg.energy.tdeeUncertaintyPct / 100;
+  return {
+    bmrMifflin: r(bmrMifflin),
+    bmrKatch: bmrKatch ? r(bmrKatch) : undefined,
+    bmrUsed: r(bmrUsed),
+    bmrFormula: bmrKatch ? "katch_mcardle" : "mifflin_st_jeor",
+    palNonExercise: Math.round(pal * 100) / 100,
+    exerciseKcalPerDay: r(ex),
+    tdee: r(tdee),
+    tdeeRange: [r(tdee * (1 - u)), r(tdee * (1 + u))],
+  };
+}
+
+type BfBand = "veryLean" | "lean" | "normal" | "high";
+
+export function bodyFatBand(sex: Sex, bf: number, cfg: EngineConfig): BfBand {
+  const t = cfg.bfThresholds[sex];
+  if (bf < t.veryLean) return "veryLean";
+  if (bf < t.lean) return "lean";
+  if (bf >= t.high) return "high";
+  return "normal";
+}
+
+/**
+ * Choix de la phase nutritionnelle à partir de l'objectif déclaré, de la masse grasse estimée
+ * et du physique visé. L'objectif de l'utilisateur est respecté sauf s'il est contre-productif ;
+ * dans ce cas la décision est expliquée.
+ */
+export function decideStrategy(q: Questionnaire, comp: BodyCompositionEstimate, models: PhysicalModel[], cfg: EngineConfig): StrategyDecision {
+  const t = cfg.bfThresholds[q.sex];
+  const bf = comp.bodyFatPct;
+  const band = bodyFatBand(q.sex, bf, cfg);
+  const target = findModel(models, q.targetBody, q.sex);
+  const targetBfHigh = target ? target.bodyFatRange[1] : t.high;
+  const rationale: string[] = [];
+  const warnings: string[] = [];
+  let phase: Phase;
+
+  switch (q.goal) {
+    case "fat_loss":
+      if (band === "veryLean") {
+        phase = "maintenance";
+        warnings.push("Ta masse grasse estimée est déjà très basse : un déficit supplémentaire n'est pas recommandé. On vise le maintien et la performance.");
+      } else {
+        phase = "cut";
+        rationale.push("Objectif perte de graisse : déficit calorique modéré pour préserver la masse musculaire.");
+      }
+      break;
+    case "muscle_gain":
+      if (bf >= t.bulkMax) {
+        phase = "recomp";
+        rationale.push(`Masse grasse estimée (${bf} %) au-dessus du seuil de prise de masse (${t.bulkMax} %) : on commence par une recomposition (léger déficit + musculation) avant un surplus.`);
+      } else {
+        phase = "lean_bulk";
+        rationale.push("Objectif prise de muscle : léger surplus calorique pour limiter le gain de graisse.");
+      }
+      break;
+    case "recomposition":
+      phase = "recomp";
+      rationale.push("Recomposition : apport proche du maintien ou léger déficit, protéines élevées et musculation progressive.");
+      break;
+    case "strength":
+      phase = bf >= t.high ? "recomp" : "maintenance";
+      rationale.push(phase === "recomp" ? "Force avec masse grasse élevée : léger déficit compatible avec les progrès de force." : "Force : apport au maintien pour soutenir la récupération.");
+      break;
+    case "endurance":
+      phase = bf >= t.high ? "recomp" : "maintenance";
+      rationale.push("Endurance : glucides suffisants pour soutenir l'entraînement.");
+      break;
+  }
+
+  if (phase !== "cut" && bf > targetBfHigh + 6 && q.goal !== "muscle_gain") {
+    rationale.push(`Le physique visé implique une masse grasse plus basse (${target?.bodyFatRange.join("-")} %) : une phase de perte de graisse pourra suivre.`);
+  }
+  if (band === "veryLean" && q.goal === "muscle_gain") rationale.push("Profil très sec : le surplus favorise les gains musculaires.");
+  return { phase, rationale, warnings };
+}
+
+/** Poids de référence pour les protéines : poids ajusté au-delà d'un IMC de 27. */
+export function referenceWeight(weightKg: number, heightCm: number, cfg: EngineConfig): number {
+  const h = heightCm / 100;
+  const b = bmi(weightKg, heightCm);
+  if (b <= cfg.macros.adjustedWeightBmi) return weightKg;
+  const ideal = 25 * h * h;
+  return ideal + 0.25 * (weightKg - ideal);
+}
+
+export function computeNutritionTargets(
+  q: Questionnaire,
+  comp: BodyCompositionEstimate,
+  energy: EnergyEstimate,
+  strategy: StrategyDecision,
+  cfg: EngineConfig,
+  overrideCalories?: number,
+): NutritionTargets {
+  const band = bodyFatBand(q.sex, comp.bodyFatPct, cfg);
+  const g = cfg.goals;
+  const tdee = energy.tdee;
+  let adjustment = 0;
+
+  if (strategy.phase === "cut") {
+    const key = band === "high" ? "high" : band === "normal" ? "normal" : "lean";
+    const pctDeficit = g.cutDeficitPct[key] * tdee;
+    const rateCap = ((g.maxWeeklyLossPct[key] / 100) * q.weightKg * g.kcalPerKg) / 7;
+    adjustment = -Math.min(pctDeficit, rateCap);
+  } else if (strategy.phase === "lean_bulk") {
+    adjustment = g.surplusPct[q.level as Level] * tdee;
+  } else if (strategy.phase === "recomp") {
+    const key = band === "high" ? "high" : band === "normal" ? "normal" : "lean";
+    adjustment = -g.recompDeficitPct[key] * tdee;
+  }
+
+  let calories = tdee + adjustment;
+  const floor = Math.max(g.minKcal[q.sex], energy.bmrUsed);
+  let floorApplied = false;
+  if (calories < floor) {
+    calories = floor;
+    floorApplied = true;
+  }
+  if (overrideCalories && overrideCalories > 0) {
+    calories = Math.max(floor, overrideCalories);
+  }
+  calories = Math.round(calories / 10) * 10;
+  adjustment = calories - tdee;
+
+  // Protéines
+  const refW = referenceWeight(q.weightKg, q.heightCm, cfg);
+  const pk = cfg.macros.proteinPerKg;
+  let pPerKg: number;
+  if (strategy.phase === "cut") pPerKg = band === "lean" || band === "veryLean" ? pk.cutLean : pk.cut;
+  else if (strategy.phase === "lean_bulk") pPerKg = pk.lean_bulk;
+  else if (strategy.phase === "recomp") pPerKg = pk.recomp;
+  else pPerKg = q.goal === "endurance" ? pk.endurance : pk.maintenance;
+  const proteinG = Math.round(pPerKg * refW);
+
+  // Lipides
+  const fatPct = cfg.macros.fatPct[strategy.phase];
+  const fatMin = cfg.macros.fatMinPerKg[q.sex] * refW;
+  let fatG = Math.max(fatMin, (fatPct * calories) / 9);
+  fatG = Math.min(fatG, (cfg.macros.fatMaxPct * calories) / 9);
+
+  // Glucides = reste
+  let carbsG = (calories - proteinG * 4 - fatG * 9) / 4;
+  if (q.goal === "endurance") {
+    const minCarbs = cfg.macros.enduranceCarbMinPerKg * q.weightKg;
+    if (carbsG < minCarbs) {
+      // on réduit les lipides jusqu'au minimum pour libérer des glucides
+      const deficitKcal = (minCarbs - carbsG) * 4;
+      const newFat = Math.max(fatMin, fatG - deficitKcal / 9);
+      carbsG += ((fatG - newFat) * 9) / 4;
+      fatG = newFat;
+    }
+  }
+  carbsG = Math.max(0, carbsG);
+
+  const fiberG = Math.max(cfg.macros.fiberMin, Math.round((cfg.macros.fiberPer1000Kcal * calories) / 1000));
+  const waterMl = Math.round((cfg.macros.waterMlPerKg * refW) / 50) * 50;
+  const waterMlTrainingDay = waterMl + Math.round((cfg.macros.waterMlPerTrainingHour * q.sessionMinutes) / 60 / 50) * 50;
+
+  const weeklyKg = (adjustment * 7) / g.kcalPerKg;
+  const expected: [number, number] = weeklyKg < 0
+    ? [Math.round(weeklyKg * 100) / 100, Math.round(weeklyKg * 0.6 * 100) / 100]
+    : [Math.round(weeklyKg * 0.5 * 100) / 100, Math.round(weeklyKg * 100) / 100];
+
+  return {
+    phase: strategy.phase,
+    calories,
+    adjustmentKcal: Math.round(adjustment),
+    adjustmentPct: Math.round((adjustment / tdee) * 1000) / 10,
+    proteinG,
+    fatG: Math.round(fatG),
+    carbsG: Math.round(carbsG),
+    fiberG,
+    waterMl,
+    waterMlTrainingDay,
+    referenceWeightKg: Math.round(refW * 10) / 10,
+    expectedWeeklyChangeKg: expected,
+    floorApplied,
+  };
+}
+
+export function stepsTarget(q: Questionnaire, phase: Phase, cfg: EngineConfig): number {
+  const base = cfg.steps.targets[q.steps];
+  return phase === "cut" && q.steps !== "gt12k" ? base + cfg.steps.cutBonus : base;
+}
