@@ -10,8 +10,9 @@ import { FeatureGate } from "@/components/app/FeatureGate";
 import { LineTrend } from "@/components/charts/LineTrend";
 import { ExerciseDetail } from "@/components/training/ExerciseDetail";
 import { ProgramDays, WeekStrip } from "@/components/training/ProgramWeek";
+import { ScheduleEditor } from "@/components/training/ScheduleEditor";
 import { useApp } from "@/components/providers/AppProvider";
-import { detectPerformanceDecline, e1rmSeries, mesocycleWeek, personalRecords } from "@/lib/engine";
+import { detectPerformanceDecline, e1rmSeries, mesocycleWeek, nextSession, personalRecords } from "@/lib/engine";
 import { EQUIPMENT_LABEL, MUSCLE_LABEL } from "@/lib/labels";
 import type { Equipment, Exercise, Muscle } from "@/lib/types";
 import { cn, fmt } from "@/lib/utils";
@@ -57,11 +58,13 @@ function ProgramTab() {
   const { data, cfg, content } = useApp();
   const plan = data.plan!;
   const q = data.questionnaire!;
-  const now = new Date();
+  const now = useMemo(() => new Date(), []);
   const meso = mesocycleWeek(plan.training.generatedAt, cfg, now);
   const decline = useMemo(() => detectPerformanceDecline(data.workouts), [data.workouts]);
   const exById = useMemo(() => new Map(content.exercises.map((e) => [e.id, e])), [content.exercises]);
   const weekday = (now.getDay() + 6) % 7;
+  const next = useMemo(() => nextSession(plan.training, data.workouts, now), [plan.training, data.workouts, now]);
+  const flexible = next.mode === "flexible";
   const vol = Object.entries(plan.training.weeklyVolume).filter(([m]) => m !== "cardio").sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
 
   return (
@@ -77,8 +80,9 @@ function ProgramTab() {
           {meso.isDeload ? <Badge tone="cyan">Semaine d&apos;allègement</Badge> : <Badge tone="accent">Semaine de progression</Badge>}
         </div>
         <div className="mt-4">
-          <WeekStrip program={plan.training} todayIndex={weekday} />
+          <WeekStrip program={plan.training} todayIndex={weekday} nextIndex={next.rotationIndex} doneThisWeek={next.doneThisWeek} />
         </div>
+        {next.mode === "flexible" && <p className="mt-3 text-xs text-muted">{next.hint}</p>}
         {meso.isDeload && <p className="mt-3 text-xs text-muted">Volume réduit d&apos;environ 40 % cette semaine pour récupérer et repartir plus fort. Les charges restent les mêmes.</p>}
         {decline.decline && (
           <div className="mt-4 flex gap-2 rounded-xl border border-amber/30 bg-amber/10 p-3 text-xs">
@@ -98,15 +102,19 @@ function ProgramTab() {
             <div key={d.id} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
               <div className="min-w-0">
                 <p className="truncate font-semibold">{d.name}</p>
-                <p className="truncate text-xs text-muted">{d.exercises.length} exercices · ≈ {d.estimatedMinutes} min · {days.map((i) => ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"][i]).join(", ")}</p>
+                <p className="truncate text-xs text-muted">
+                  {d.exercises.length} exercices · ≈ {d.estimatedMinutes} min · {flexible ? (next.day?.id === d.id ? "prochaine de la rotation" : "rotation") : days.map((i) => ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"][i]).join(", ")}
+                </p>
               </div>
-              <Link href={`/app/training/session/${d.id}`} className={buttonVariants({ size: "sm", variant: days.includes(weekday) ? "primary" : "secondary" })}>
+              <Link href={`/app/training/session/${d.id}`} className={buttonVariants({ size: "sm", variant: (flexible ? next.day?.id === d.id && !next.doneToday : days.includes(weekday)) ? "primary" : "secondary" })}>
                 <Play /> Lancer
               </Link>
             </div>
           );
         })}
       </div>
+
+      <ScheduleEditor />
 
       <Card>
         <CardTitle>Détail des séances</CardTitle>

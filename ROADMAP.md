@@ -13,7 +13,16 @@
 - Forfaits Free / Premium / Elite, paiement Stripe facultatif
 - RGPD : consentements horodatés, export, suppression complète, photos privées sans métadonnées
 - Application installable (PWA) : manifeste, icônes, service worker, pages visitées disponibles hors ligne
-- 87 tests automatisés (moteur, base de données, services) ; parcours de bout en bout vérifié
+- 120+ tests automatisés (moteur, base de données, services) ; parcours de bout en bout vérifié
+
+## Livré (version 1.1)
+
+- Parc de machines de salle (tirages vertical et horizontal machine, développé guidé Smith, presses convergentes, leg curl, hip thrust
+  machine, abducteurs…) et préférence machines / poids libres
+- Jours d'entraînement modifiables à tout moment et planning flexible (rotation, objectif hebdomadaire)
+- Liste d'aliments du jour avec portions et quantités, jour d'entraînement / repos ; base étendue à 134 aliments
+- Fenêtre « Ajuster » : demandes en langage naturel appliquées instantanément (IA ou analyseur local), annulables
+- Champ libre « Autre chose à savoir ? » transmis à l'IA
 
 ## Avant une mise en production commerciale
 
@@ -21,7 +30,7 @@
 - [ ] Analyse d'impact (AIPD) : données de santé traitées à grande échelle
 - [ ] Hébergeur et région Supabase dans l'Union européenne ; accords de sous-traitance (Supabase, Anthropic, Stripe)
 - [ ] Relecture des règles nutritionnelles par un diététicien et du programme par un coach diplômé
-- [ ] Remplacer le limiteur de débit en mémoire de `/api/coach` par un stockage partagé (Redis, Upstash) en multi-instance
+- [ ] Remplacer le limiteur de débit en mémoire de `/api/coach` et `/api/adjust` par un stockage partagé (Redis, Upstash) en multi-instance
 - [ ] Rendus 3D ou photos sous licence pour les physiques (import par l'admin déjà prévu)
 - [ ] Médias des exercices (illustrations ou vidéos sous licence)
 - [ ] Surveillance des erreurs et journalisation (sans données de santé)

@@ -17,6 +17,7 @@ import {
   levelFromXp,
   computeXp,
   motivationInsight,
+  nextSession,
   personalizedMessage,
   personalRecords,
   recalibrate,
@@ -51,10 +52,7 @@ export default function DashboardPage() {
   const recal = useMemo(() => recalibrate(q, plan, plan.nutrition.calories, data.progress, data.foodLogs, foodsById, cfg, now), [q, plan, data.progress, data.foodLogs, foodsById, cfg, now]);
   const exById = useMemo(() => new Map(content.exercises.map((e) => [e.id, e])), [content.exercises]);
 
-  const weekday = (now.getDay() + 6) % 7;
-  const todayDayId = plan.training.weeklySchedule[weekday];
-  const todayDay = plan.training.days.find((d) => d.id === todayDayId);
-  const doneToday = data.workouts.some((w) => w.date === today);
+  const next = useMemo(() => nextSession(plan.training, data.workouts, now), [plan.training, data.workouts, now]);
   const todayProg = data.progress.find((p) => p.date === today);
   const last7 = data.progress.filter((p) => p.sleepHours && daysAgo(p.date, now) < 7);
   const avgSleep = last7.length ? last7.reduce((s, p) => s + (p.sleepHours ?? 0), 0) / last7.length : null;
@@ -146,7 +144,7 @@ export default function DashboardPage() {
           <ul className="mt-4 space-y-2">
             {goals.map((g) => (
               <li key={g.id}>
-                <GoalRow done={g.done} label={g.label} detail={g.detail} href={g.id === "workout" ? (todayDay ? `/app/training/session/${todayDay.id}` : "/app/training") : g.id === "protein" ? "/app/nutrition?tab=journal" : undefined} onClick={g.id === "weigh" ? () => setCheckIn("weight") : g.id === "steps" ? () => setCheckIn("steps") : undefined} />
+                <GoalRow done={g.done} label={g.label} detail={g.detail} href={g.id === "workout" ? (next.day ? `/app/training/session/${next.day.id}` : "/app/training") : g.id === "protein" ? "/app/nutrition?tab=journal" : undefined} onClick={g.id === "weigh" ? () => setCheckIn("weight") : g.id === "steps" ? () => setCheckIn("steps") : undefined} />
               </li>
             ))}
           </ul>
@@ -162,26 +160,33 @@ export default function DashboardPage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-3">
-        {/* Séance du jour */}
-        <Card className={cn(todayDay && !doneToday && "border-accent/30")}>
-          <CardTitle className="flex items-center gap-2"><Dumbbell className="h-4 w-4 text-accent" /> Séance du jour</CardTitle>
-          {todayDay ? (
+        {/* Prochaine séance */}
+        <Card className={cn(next.today && "border-accent/30")}>
+          <CardTitle className="flex items-center gap-2">
+            <Dumbbell className="h-4 w-4 text-accent" /> {next.mode === "flexible" ? "Prochaine séance" : next.day && (next.today || next.doneToday) ? "Séance du jour" : "Prochaine séance"}
+          </CardTitle>
+          {next.day && (next.mode === "flexible" || next.today || next.doneToday) ? (
             <>
-              <p className="mt-3 text-lg font-semibold">{todayDay.name}</p>
-              <p className="text-xs text-muted">{todayDay.focus} · ≈ {todayDay.estimatedMinutes} min</p>
+              <div className="mt-3 flex items-center gap-2">
+                <p className="text-lg font-semibold">{next.day.name}</p>
+                <Badge tone={next.doneToday ? "success" : "accent"}>{next.when}</Badge>
+              </div>
+              <p className="text-xs text-muted">{next.day.focus} · ≈ {next.day.estimatedMinutes} min</p>
               <ul className="mt-3 space-y-1 text-xs text-muted">
-                {todayDay.exercises.slice(0, 4).map((p) => <li key={p.slotId}>• {exById.get(p.exerciseId)?.name}</li>)}
+                {next.day.exercises.slice(0, 4).map((p) => <li key={p.slotId}>• {exById.get(p.exerciseId)?.name}</li>)}
               </ul>
-              {doneToday ? (
+              {next.mode === "flexible" && <p className="mt-2 text-[11px] text-subtle">{next.hint}</p>}
+              {next.doneToday && next.mode === "fixed" ? (
                 <Badge tone="success" className="mt-4"><Check className="h-3 w-3" /> Séance enregistrée</Badge>
-              ) : (
-                <Link href={`/app/training/session/${todayDay.id}`} className={cn(buttonVariants({ size: "sm" }), "mt-4")}>Commencer <ArrowRight /></Link>
+              ) : next.doneToday ? null : (
+                <Link href={`/app/training/session/${next.day.id}`} className={cn(buttonVariants({ size: "sm" }), "mt-4")}>Commencer <ArrowRight /></Link>
               )}
             </>
           ) : (
             <>
               <p className="mt-3 text-sm text-muted">Jour de repos. La récupération fait partie du programme : marche, mobilité, sommeil.</p>
-              <Link href="/app/training" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-4")}>Voir la semaine</Link>
+              {next.day && <p className="mt-2 text-xs text-muted">Prochaine : <span className="text-fg">{next.day.name}</span> · {next.when.toLowerCase()}</p>}
+              <Link href="/app/training" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-4")}>Voir ou changer mes jours</Link>
             </>
           )}
         </Card>
@@ -206,7 +211,7 @@ export default function DashboardPage() {
               </div>
             ))}
           </div>
-          <Link href="/app/nutrition" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-5")}>Menu du jour</Link>
+          <Link href="/app/nutrition" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-5")}>Ma liste du jour</Link>
         </Card>
 
         {/* Récupération & régularité */}

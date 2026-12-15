@@ -1,5 +1,6 @@
 import type {
   Equipment,
+  EquipmentPref,
   Exercise,
   Goal,
   InjuryArea,
@@ -79,7 +80,7 @@ export function chooseSplit(q: Questionnaire): SplitDef {
   return { id: "ppl", name: "Push / Pull / Legs", days: ["PUSH", "PULL", "LEGS", "PUSH", "PULL", "LEGS"], why: "6 séances : Push/Pull/Legs deux fois par semaine." };
 }
 
-const WEEK_LAYOUT: Record<number, number[]> = {
+export const WEEK_LAYOUT: Record<number, number[]> = {
   2: [0, 3],
   3: [0, 2, 4],
   4: [0, 1, 3, 4],
@@ -92,6 +93,23 @@ export const LOCATION_EQUIPMENT: Record<TrainingLocation, Equipment[]> = {
   home_equipment: ["dumbbell", "band", "pullup_bar", "bench", "kettlebell", "bodyweight"],
   home_bodyweight: ["bodyweight"],
 };
+
+/** Valide une liste de jours (0 = lundi … 6 = dimanche) : uniques, triés, dans la semaine. */
+export function normalizeDays(days: number[] | undefined): number[] {
+  return Array.from(new Set((days ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))).sort((a, b) => a - b);
+}
+
+/**
+ * Place les séances de la rotation sur la semaine : sur les jours choisis s'ils sont
+ * en nombre suffisant, sinon selon une répartition par défaut (repos intercalés).
+ */
+export function layoutSchedule(rotation: string[], trainingDays?: number[]): (string | null)[] {
+  const schedule: (string | null)[] = Array(7).fill(null);
+  const chosen = normalizeDays(trainingDays);
+  const days = chosen.length === rotation.length ? chosen : (WEEK_LAYOUT[rotation.length] ?? WEEK_LAYOUT[3]).slice(0, rotation.length);
+  days.forEach((dayIdx, i) => (schedule[dayIdx] = rotation[i]));
+  return schedule;
+}
 
 const FALLBACK: Partial<Record<MovementPattern, MovementPattern[]>> = {
   vertical_pull: ["horizontal_pull"],
@@ -120,6 +138,7 @@ export interface SelectionContext {
   level: Level;
   goal: Goal;
   excluded?: string[];
+  pref?: EquipmentPref;
 }
 
 export function candidatesFor(pattern: MovementPattern, ctx: SelectionContext, ignoreDifficulty = false): Exercise[] {
@@ -137,7 +156,16 @@ function scoreExercise(e: Exercise, role: Role, ctx: SelectionContext, usage: Ma
   let score = 0;
   score -= Math.abs(e.difficulty - LEVEL_IDEAL_DIFF[ctx.level]) * 2;
   if (role === "main" && e.compound) score += 3;
-  if (role === "main" && e.equipment.includes("barbell") && (ctx.goal === "strength" || ctx.level !== "beginner")) score += 3;
+  const guided = e.equipment.includes("machine") || e.equipment.includes("cable");
+  const free = e.equipment.includes("barbell") || e.equipment.includes("dumbbell") || e.equipment.includes("kettlebell");
+  if (ctx.pref === "machines") {
+    if (guided) score += 4;
+    else if (free) score -= 2;
+  } else if (ctx.pref === "free") {
+    if (free) score += 3;
+    else if (guided) score -= 2;
+  }
+  if (role === "main" && e.equipment.includes("barbell") && ctx.pref !== "machines" && (ctx.goal === "strength" || ctx.level !== "beginner")) score += 3;
   if (role === "main" && ctx.level === "beginner" && (e.equipment.includes("machine") || e.equipment.includes("dumbbell"))) score += 2;
   if (role === "accessory" && !e.compound) score += 1;
   if (e.loadType === "time" && e.pattern !== "conditioning" && e.pattern !== "core") score -= 2;
@@ -251,7 +279,7 @@ export function weeklyVolume(days: WorkoutDay[], weeklyCount: Record<string, num
 export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCut: boolean, exercises: Exercise[], cfg: EngineConfig, now = new Date()): TrainingProgram {
   const split = chooseSplit(q);
   const byId = new Map(exercises.map((e) => [e.id, e]));
-  const ctx: SelectionContext = { exercises, equipment: LOCATION_EQUIPMENT[q.location], injuries: q.injuries, level: q.level, goal: q.goal };
+  const ctx: SelectionContext = { exercises, equipment: LOCATION_EQUIPMENT[q.location], injuries: q.injuries, level: q.level, goal: q.goal, excluded: q.excludedExercises, pref: q.location === "gym" ? q.equipmentPref : undefined };
   const { factor, reasons } = recoveryFactor(q, age, phaseIsCut, cfg);
   const rir0 = cfg.training.rirByWeek[q.level][0];
   const maxEx = cfg.training.maxExercises[q.sessionMinutes] ?? 6;
@@ -355,11 +383,16 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
     }
   }
 
-  const schedule: (string | null)[] = Array(7).fill(null);
-  WEEK_LAYOUT[split.days.length].forEach((dayIdx, i) => (schedule[dayIdx] = split.days[i]));
+  const scheduleMode = q.structure === "flexible" ? "flexible" : "fixed";
+  const schedule = layoutSchedule(split.days, q.trainingDays);
 
   const rationale = [split.why, ...reasons];
   if (q.injuries.length) rationale.push("Exercices sollicitant les zones douloureuses exclus et remplacés par des alternatives.");
+  if (scheduleMode === "flexible")
+    rationale.push(`Planning flexible : pas de jours imposés. Fais simplement la séance suivante de la rotation quand tu peux (objectif ${q.daysPerWeek} séances par semaine, idéalement pas plus de 2 jours d'affilée).`);
+  if (q.location === "gym" && q.equipmentPref === "machines") rationale.push("Préférence machines guidées et poulies : sécurisant, facile à charger seul et très efficace pour l'hypertrophie.");
+  if (q.location === "gym" && q.equipmentPref === "free") rationale.push("Préférence poids libres : barres et haltères privilégiés, machines en complément.");
+  if (q.excludedExercises?.length) rationale.push(`${q.excludedExercises.length} exercice(s) exclu(s) à ta demande et remplacé(s) par des équivalents.`);
   if (q.location !== "gym") rationale.push(q.location === "home_bodyweight" ? "Entraînement au poids du corps : progression par variantes plus difficiles, tempo et répétitions." : "Entraînement à domicile avec le matériel disponible.");
 
   return {
@@ -369,6 +402,8 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
     daysPerWeek: q.daysPerWeek,
     days,
     weeklySchedule: schedule,
+    scheduleMode,
+    rotation: [...split.days],
     weeklyVolume: weeklyVolume(days, weeklyCount, byId),
     volumeTarget,
     mesocycleWeeks: cfg.training.mesocycleWeeks,

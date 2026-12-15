@@ -1,5 +1,6 @@
 import type { CoachTone, Food, FoodLogEntry, GeneratedPlan, ProgressLog, Questionnaire, WorkoutSessionLog } from "@/lib/types";
 import { daysBetween, foodLogTotals, toISODate, adherence } from "./adaptation";
+import { nextSession } from "./schedule";
 import { personalRecords } from "./progression";
 
 export interface Activity {
@@ -90,17 +91,20 @@ export function dailyGoals(a: Activity, plan: GeneratedPlan, foods: Map<string, 
   const key = toISODate(today);
   const prog = a.progress.filter((p) => p.date === key);
   const totals = foodLogTotals(a.foodLogs.filter((f) => f.date === key), foods);
-  const weekday = (today.getDay() + 6) % 7;
-  const plannedDay = plan.training.weeklySchedule[weekday];
+  const next = nextSession(plan.training, a.workouts, today);
   const steps = Math.max(0, ...prog.map((p) => p.steps ?? 0));
   const goals: DailyGoal[] = [
     { id: "weigh", label: "Pesée du matin", done: prog.some((p) => p.weightKg) },
     { id: "steps", label: `${plan.stepsTarget.toLocaleString("fr-FR")} pas`, done: steps >= plan.stepsTarget, detail: steps ? `${steps.toLocaleString("fr-FR")} enregistrés` : undefined },
     { id: "protein", label: `${plan.nutrition.proteinG} g de protéines`, done: totals.protein >= plan.nutrition.proteinG * 0.9, detail: totals.protein ? `${totals.protein} g journalisés` : undefined },
   ];
-  if (plannedDay) {
-    const day = plan.training.days.find((d) => d.id === plannedDay);
-    goals.unshift({ id: "workout", label: `Séance : ${day?.name ?? plannedDay}`, done: a.workouts.some((w) => w.date === key) });
+  if (next.day && (next.today || next.doneToday)) {
+    goals.unshift({
+      id: "workout",
+      label: `Séance : ${next.day.name}`,
+      done: next.doneToday,
+      detail: next.mode === "flexible" ? `Planning flexible · ${next.doneThisWeek}/${next.target} cette semaine` : undefined,
+    });
   }
   return goals;
 }

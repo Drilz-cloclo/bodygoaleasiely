@@ -14,18 +14,19 @@ Les calculs viennent d'un **moteur algorithmique déterministe** fondé sur des 
 | Espace | Contenu |
 |---|---|
 | Accueil (`/`) | Présentation, méthode, forfaits, FAQ |
-| Questionnaire (`/onboarding`) | 35 écrans, une question par écran, sauvegarde automatique, questions conditionnelles, alertes de sécurité |
+| Questionnaire (`/onboarding`) | Jusqu'à 38 écrans, une question par écran, sauvegarde automatique, questions conditionnelles, alertes de sécurité |
 | Bilan (`/bilan`) | Analyse, hypothèses et limites, calories et macros ajustables dans des bornes sûres, programme modifiable avant validation |
 | Tableau de bord (`/app`) | Poids et moyenne 7 jours, calories, macros, pas, séances, records, sommeil, régularité, recalibrage |
-| Entraînement (`/app/training`) | Programme, mésocycle et décharge, saisie des séries (charge, répétitions, RIR), minuterie de repos, records, historique, bibliothèque d'exercices, remplacement d'exercice |
-| Nutrition (`/app/nutrition`) | Menus du jour et de la semaine, recettes, journal, base d'aliments + Open Food Facts, aliments et recettes personnels, remplacement intelligent, liste de courses et budget |
+| Entraînement (`/app/training`) | Programme, jours fixes modifiables ou planning flexible (séance suivante quand tu peux), préférence machines / poids libres, 129 exercices dont le parc de machines d'une grande salle, mésocycle et décharge, saisie des séries (charge, répétitions, RIR), minuterie de repos, records, historique, bibliothèque d'exercices, remplacement d'exercice |
+| Nutrition (`/app/nutrition`) | **Liste d'aliments du jour** (portions par groupe, aliments classés avec quantités, jour d'entraînement / repos), journal, idées de repas et menus de la semaine, recettes, base de 134 aliments + Open Food Facts, aliments et recettes personnels, remplacement intelligent, liste de courses et budget |
+| Ajuster (bouton flottant) | Demande en langage naturel (« je ne peux pas le mardi », « plus de machines », « je n'aime pas le thon ») appliquée instantanément au programme et à la nutrition, annulable |
 | Progrès (`/app/progress`) | Courbes, tour de taille, photos privées, comparateur avant/après, bilans hebdomadaire et mensuel |
 | Coach (`/app/coach`) | Coach IA fondé sur les données réelles ; repli automatique sur l'analyse du moteur |
 | Objectifs (`/app/goals`) | Objectifs du jour, défis de la semaine, badges, niveaux, série avec joker, propositions d'allègement |
 | Paramètres (`/app/settings`) | Profil, consentements, export JSON, suppression du compte, rappels, abonnement |
 | Administration (`/admin`) | Utilisateurs et forfaits, exercices, aliments, recettes, modèles et images, références, règles du moteur |
 
-Forfaits : **Free** (questionnaire, programme initial, calories et macros, suivi de base), **Premium** (menus, recettes, courses,
+Forfaits : **Free** (questionnaire, programme initial, calories, macros et liste d'aliments, ajustements par commandes simples, suivi de base), **Premium** (ajustement par IA, menus, recettes, courses,
 statistiques complètes, recalibrage automatique, personnalisation), **Elite** (coach IA, analyses approfondies, programmes spécialisés,
 photos et comparateur). La répartition se modifie dans `src/lib/features.ts`.
 
@@ -85,14 +86,18 @@ serveur ; aucune n'est préfixée `NEXT_PUBLIC_`, et la route `/api/status` n'in
 
 Le bucket `progress-photos` est privé ; chaque utilisateur n'accède qu'à son dossier, via des liens signés temporaires.
 
-### Coach IA (Anthropic)
+### Coach IA et ajustement IA (Anthropic)
 
-- Production : définir `ANTHROPIC_API_KEY` côté serveur (clé créée dans la console Anthropic).
+- Production : définir `ANTHROPIC_API_KEY` côté serveur (clé créée dans la console Anthropic). Sur Vercel : Project → Settings →
+  Environment Variables, puis redéployer. La même clé active le coach (`/api/coach`) et l'ajustement en langage naturel (`/api/adjust`).
+- Sans compte Supabase (mode local), les routes IA ne peuvent pas vérifier l'identité : un plafond quotidien global protège la clé
+  (`AI_DAILY_LIMIT`, 300 demandes par défaut et par instance). Pour un usage public, configurer Supabase (forfaits vérifiés côté serveur).
 - Développement local sans clé : se connecter avec `ant auth login` (compte Claude Console), puis définir `COACH_LLM_ENABLED=1`.
 - Modèle : `claude-opus-5-5` par défaut, modifiable avec `COACH_MODEL`.
 - Le **repli côté serveur** est activé (`fallbacks: "default"`) : si le modèle principal décline une demande, l'API la reroute vers un
   autre modèle. Si la réponse reste un refus, l'application affiche l'analyse du moteur à la place.
-- Sans configuration, le coach répond avec l'analyse du moteur à règles, clairement signalée comme telle.
+- Sans configuration, le coach répond avec l'analyse du moteur à règles, clairement signalée comme telle, et la fenêtre « Ajuster »
+  utilise l'analyseur de commandes local (gratuit, hors ligne).
 
 ### Stripe (facultatif)
 

@@ -78,6 +78,11 @@ Les recommandations sont proposées, jamais appliquées sans action de l'utilisa
 `/api/coach` qui vérifie l'identité et le forfait (mode Supabase), limite le débit, valide la requête (Zod) puis appelle le modèle.
 Sans configuration ou en cas d'erreur, `ruleBasedAnswer` répond à partir des mêmes données.
 
+**Ajustement instantané.** La fenêtre « Ajuster » (`AdjustPanel`) envoie la demande et un résumé de la situation
+(`adjustContextSummary`) à `/api/adjust`, qui renvoie des actions structurées (outil strict) ; sans clé, `parseCommand` produit les
+mêmes actions localement. `applyAdjustments` les valide, puis `updateQuestionnaire` → `rebuildPlan` régénère le plan en gardant
+les ajustements existants. Un instantané (`PlanSnapshot`) permet d'annuler.
+
 **Paiement.** `/api/stripe/checkout` crée une session d'abonnement ; Stripe appelle `/api/stripe/webhook` (signature vérifiée) qui
 met à jour `subscriptions` et `profiles.tier` avec la clé service role. Un utilisateur ne peut pas modifier son forfait lui-même
 (déclencheur SQL).

@@ -15,7 +15,37 @@ export function restLabel(sec: number) {
   return sec >= 60 ? `${Math.floor(sec / 60)} min${sec % 60 ? ` ${sec % 60}` : ""}` : `${sec} s`;
 }
 
-export function WeekStrip({ program, todayIndex }: { program: TrainingProgram; todayIndex?: number }) {
+export function WeekStrip({ program, todayIndex, nextIndex, doneThisWeek }: { program: TrainingProgram; todayIndex?: number; nextIndex?: number; doneThisWeek?: number }) {
+  if (program.scheduleMode === "flexible") {
+    const rotation = program.rotation?.length ? program.rotation : program.weeklySchedule.filter((x): x is string => !!x);
+    return (
+      <div>
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {rotation.map((id, i) => {
+            const d = program.days.find((x) => x.id === id);
+            const isNext = i === nextIndex;
+            return (
+              <div key={i} className={cn("min-w-[84px] flex-1 rounded-xl border px-2 py-2 text-center", isNext ? "border-accent bg-accent/[0.1] ring-2 ring-accent/60" : "border-border bg-surface-2")}>
+                <p className="text-[10px] text-muted">{isNext ? "Prochaine" : `Séance ${i + 1}`}</p>
+                <p className="mt-0.5 truncate text-[11px] font-semibold">{d?.name.replace(/^Séance\s*/i, "") ?? id}</p>
+              </div>
+            );
+          })}
+        </div>
+        {doneThisWeek !== undefined && (
+          <div className="mt-3 flex items-center gap-2 text-xs text-muted">
+            <span>Cette semaine</span>
+            <div className="flex gap-1" aria-label={`${doneThisWeek} séances sur ${program.daysPerWeek}`}>
+              {Array.from({ length: program.daysPerWeek }, (_, i) => (
+                <span key={i} className={cn("h-2 w-5 rounded-full", i < doneThisWeek ? "bg-accent" : "bg-surface-3")} />
+              ))}
+            </div>
+            <span className="tabular-nums">{doneThisWeek}/{program.daysPerWeek}</span>
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="grid grid-cols-7 gap-1.5">
       {program.weeklySchedule.map((dayId, i) => {

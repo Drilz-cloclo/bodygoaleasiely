@@ -108,6 +108,22 @@ L'application ne pose aucun diagnostic et oriente vers un professionnel de sant�
 - **Durée** : la séance respecte le temps disponible (échauffement + 45 s par série + repos) : on retire d'abord des séries
   d'isolation, puis un exercice d'isolation, puis on raccourcit les repos (jamais sous 60 s).
 - **Remplacement** : alternatives de même mouvement compatibles avec le matériel et les blessures.
+- **Parc de machines** : la base couvre le matériel courant des grandes salles (tirage vertical machine et poulie, tirage horizontal
+  machine et poulie, rowing T-bar, tractions et dips assistés, développé couché et incliné guidés (Smith), presses convergentes,
+  pec deck et oiseau machine, élévations latérales machine, leg curl assis et allongé, hip thrust machine, abducteurs, adducteurs,
+  mollets assis, extensions lombaires, crunch machine, cardio). Noms génériques, sans marque.
+- **Préférence de matériel** (en salle) : « machines » (+4 pour machines et poulies, −2 poids libres, pas de bonus barre sur les
+  exercices principaux), « poids libres » (+3 barres, haltères, kettlebells ; −2 machines), « mélange » (neutre).
+- **Exercices exclus** à la demande : jamais sélectionnés ; le créneau est rempli par la meilleure alternative compatible.
+
+### Planification (`schedule.ts`)
+
+- **Jours fixes** : les séances sont placées sur les jours choisis (0 = lundi … 6 = dimanche) si leur nombre correspond au nombre de
+  séances ; sinon répartition par défaut avec repos intercalés. Les jours se changent à tout moment sans régénérer les séances.
+  Changer le nombre de jours recalcule le programme (split, volume) en conservant les remplacements encore compatibles.
+- **Flexible** (« mes jours changent chaque semaine ») : aucune séance n'est attachée à un jour. La prochaine séance est la suivante de
+  la rotation (recalée si la personne a fait une autre séance). Objectif : N séances par semaine (lundi → dimanche) ; une fois atteint,
+  aucune séance n'est imposée.
 
 ## 9. Progression et fatigue (`progression.ts`)
 
@@ -143,6 +159,41 @@ L'application ne pose aucun diagnostic et oriente vers un professionnel de sant�
 - **Remplacement intelligent** : aliment de même rôle et compatible, quantité équivalente sur le macronutriment principal.
 - **Courses** : agrégation par aliment, coût estimé à partir de prix indicatifs (€/kg) affichés comme estimation.
 - Aliments Open Food Facts : refusés si valeurs incomplètes ou incohérentes (kcal vs macros), conversion kJ → kcal.
+
+### Liste d'aliments du jour (`foodGuide.ts`) — vue par défaut
+
+Plutôt que des repas imposés, un nombre de **portions par groupe** et une grande liste d'aliments avec la quantité d'une portion :
+
+| Groupe | 1 portion | Nombre |
+|---|---|---|
+| Protéines | ≈ 25 g de protéines | calculé |
+| Féculents & glucides | ≈ 40 g de glucides | calculé |
+| Légumes | 150 g | 3 (4 au-delà de 2 800 kcal) |
+| Fruits | ≈ 15 g de glucides | 1 à 3 selon les glucides |
+| Bonnes graisses | ≈ 10 g de lipides | calculé |
+
+- Les légumes et fruits sont fixés d'abord ; protéines, glucides et lipides restants sont répartis en résolvant un système 3 × 3
+  (profil moyen d'une portion de chaque groupe, itérations de Gauss-Seidel, portions ≥ 0), arrondi à la demi-portion, puis corrigé
+  par pas de ½ portion pour rester à ±5 % des calories.
+- **Jour d'entraînement / repos** : +12 % de glucides au plus les jours d'entraînement, compensés les jours de repos (−20 % au plus) ;
+  la moyenne hebdomadaire et les protéines ne changent pas ; jamais sous le plancher calorique.
+- **Classement** (★ = 4 meilleurs par groupe) : protéines → densité protéique (peu de calories annexes) et fibres ; glucides → fibres et
+  protéines ; graisses → insaturées et oméga-3 favorisées, graisses saturées signalées ; légumes et fruits → fibres ; coût au poids
+  pondéré selon le budget. Alertes : charcuteries salées, légumineuses (≈ ½ portion de protéines), fruits secs, chocolat.
+- Quantités en poids cru ou sec, avec l'équivalent cuit (riz × 3, pâtes × 2,5…) ou en unités (œufs, fruits, doses).
+- Chaque « + » ajoute la portion au journal ; le compteur de portions par groupe se met à jour.
+- Les menus restent disponibles dans « Idées de repas ».
+
+## 11 bis. Ajustement instantané (`adjust.ts`)
+
+- La fenêtre « Ajuster » (toutes les pages de l'espace connecté) accepte une demande en français. Avec une clé d'API (forfaits
+  Premium et Elite), le modèle de langage la traduit en **actions structurées** (outil `apply_adjustments`, schéma strict). Sans clé,
+  un **analyseur à règles** reconnaît les demandes courantes (jours, planning flexible, nombre et durée des séances, machines,
+  salle ou maison, exercices et aliments refusés, régime, allergies, repas, calories, faim, pas, douleurs).
+- Les actions sont **validées par le moteur** (identifiants connus, valeurs bornées : 2-6 séances, 30/45/60/90 min, 2-5 repas,
+  ±300 kcal par demande) puis le plan est régénéré par `rebuildPlan`, qui conserve la date du cycle, les remplacements d'exercices
+  encore compatibles et l'objectif de pas, et applique `calorieBounds`. Le modèle ne calcule jamais lui-même calories ou programme.
+- Chaque ajustement est annulable (instantané de l'état précédent).
 
 ## 12. Motivation sans culpabilisation (`gamification.ts`)
 

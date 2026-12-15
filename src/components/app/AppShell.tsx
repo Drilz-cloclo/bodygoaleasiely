@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Bot, ChefHat, ClipboardList, Dumbbell, LayoutDashboard, Loader2, LogOut, Menu, Settings, Shield, Target, TrendingUp, X } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { Badge, Button, useToast } from "@/components/ui";
+import { AdjustPanel } from "@/components/app/AdjustPanel";
 import { useApp } from "@/components/providers/AppProvider";
 import { TIER_INFO } from "@/lib/features";
 import { cn, todayISO } from "@/lib/utils";
@@ -107,6 +108,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-8">{children}</main>
+      <AdjustPanel />
 
       {/* Navigation basse (mobile) */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden" aria-label="Navigation mobile">

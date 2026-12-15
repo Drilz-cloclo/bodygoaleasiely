@@ -16,6 +16,7 @@ export type Diet = "omnivore" | "vegetarian" | "vegan" | "pescatarian" | "halal"
 export type Allergen = "gluten" | "lactose" | "nuts" | "peanuts" | "eggs" | "fish" | "shellfish" | "soy";
 export type CoachTone = "encouraging" | "demanding";
 export type StructurePref = "structured" | "flexible";
+export type EquipmentPref = "machines" | "free" | "mixed";
 export type TrainingYears = "none" | "lt1" | "1to3" | "3to5" | "gt5";
 export type InjuryArea = "shoulder" | "knee" | "lower_back" | "wrist_elbow" | "hip" | "neck" | "ankle";
 export type MedicalFlag =
@@ -86,6 +87,14 @@ export interface Questionnaire {
   coachTone: CoachTone;
   reminders: boolean;
   structure: StructurePref;
+  /** Jours d'entraînement choisis (0 = lundi … 6 = dimanche), mode « cadre précis ». */
+  trainingDays?: number[];
+  /** Préférence de matériel en salle. */
+  equipmentPref?: EquipmentPref;
+  /** Exercices que la personne ne veut pas faire (exclus de la sélection). */
+  excludedExercises?: string[];
+  /** Informations libres transmises au moteur d'ajustement et au coach IA. */
+  extraNotes?: string;
   // Étape 8 — sécurité
   injuries: InjuryArea[];
   medical: MedicalFlag[];
@@ -333,6 +342,10 @@ export interface TrainingProgram {
   daysPerWeek: number;
   days: WorkoutDay[];
   weeklySchedule: (string | null)[]; // 7 jours, id de séance ou null (repos)
+  /** fixed : jours fixes ; flexible : la séance suivante de la rotation, quand la personne peut. */
+  scheduleMode?: "fixed" | "flexible";
+  /** Ordre des séances dans la semaine (rotation en mode flexible). */
+  rotation?: string[];
   weeklyVolume: Partial<Record<Muscle, number>>;
   volumeTarget: [number, number];
   mesocycleWeeks: number;

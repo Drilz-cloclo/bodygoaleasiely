@@ -9,13 +9,14 @@ import { FeatureGate } from "@/components/app/FeatureGate";
 import { MACRO_COLORS } from "@/components/plan/MacroBar";
 import { CustomFoodDialog, FoodPicker, foodSearch } from "@/components/nutrition/FoodPicker";
 import { MealCard, RecipeBody } from "@/components/nutrition/MealCard";
+import { FoodGuideView } from "@/components/nutrition/FoodGuide";
 import { useApp } from "@/components/providers/AppProvider";
 import { dayTotals, foodLogTotals, isFoodAllowed, shoppingList } from "@/lib/engine";
 import { DAY_LABEL, DAY_SHORT, MEAL_LABEL } from "@/lib/labels";
 import type { Food, MealType, Recipe, RecipeIngredient } from "@/lib/types";
 import { cn, fmt, todayISO, uid } from "@/lib/utils";
 
-type Tab = "today" | "week" | "journal" | "foods" | "recipes" | "shopping";
+type Tab = "list" | "today" | "week" | "journal" | "foods" | "recipes" | "shopping";
 
 export default function NutritionPage() {
   return (
@@ -28,7 +29,7 @@ export default function NutritionPage() {
 function Nutrition() {
   const params = useSearchParams();
   const router = useRouter();
-  const tab = (params.get("tab") as Tab) || "today";
+  const tab = (params.get("tab") as Tab) || "list";
   const setTab = (t: Tab) => router.replace(`/app/nutrition?tab=${t}`, { scroll: false });
   const { data } = useApp();
   const n = data.plan!.nutrition;
@@ -42,15 +43,17 @@ function Nutrition() {
         value={tab}
         onChange={setTab}
         items={[
-          { value: "today", label: "Aujourd'hui" },
-          { value: "week", label: "Semaine" },
+          { value: "list", label: "Ma liste du jour" },
           { value: "journal", label: "Journal" },
+          { value: "today", label: "Idées de repas" },
+          { value: "week", label: "Menus semaine" },
           { value: "foods", label: "Aliments" },
           { value: "recipes", label: "Recettes" },
           { value: "shopping", label: "Courses" },
         ]}
         className="mb-5 w-full sm:w-fit"
       />
+      {tab === "list" && <FoodGuideView />}
       {tab === "today" && <DayMenu dayIndex={(new Date().getDay() + 6) % 7} date={todayISO()} />}
       {tab === "week" && (
         <FeatureGate feature="advanced_nutrition" title="Menus de la semaine">

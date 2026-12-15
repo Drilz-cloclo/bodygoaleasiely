@@ -48,6 +48,8 @@ export type ScreenKind =
   | { type: "targetBody" }
   | { type: "measurements" }
   | { type: "dislikes" }
+  | { type: "weekdays" }
+  | { type: "notes" }
   | { type: "consent" };
 
 export interface Screen {
@@ -133,6 +135,15 @@ export const SCREENS: Screen[] = [
       { value: "gym", label: LOCATION_LABEL.gym, hint: "Barres, machines, poulies, haltères", icon: <Building2 /> },
       { value: "home_equipment", label: LOCATION_LABEL.home_equipment, hint: "Haltères, élastiques, banc ou barre de traction", icon: <Home /> },
       { value: "home_bodyweight", label: LOCATION_LABEL.home_bodyweight, hint: "Uniquement le poids du corps", icon: <PersonStanding /> },
+    ] },
+  },
+  {
+    id: "equipmentPref", section: "Expérience", title: () => "En salle, tu préfères…", subtitle: "Toutes les machines classiques d'une grande salle sont prises en compte (tirages, presses, Smith, poulies…).",
+    when: (d) => d.location === "gym",
+    kind: { type: "choice", field: "equipmentPref", columns: 1, options: () => [
+      { value: "machines", label: "Les machines guidées et poulies", hint: "Tirage vertical/horizontal, développé guidé, presse… rassurant et simple à charger seul", icon: <Building2 /> },
+      { value: "free", label: "Les poids libres", hint: "Barres et haltères en priorité", icon: <Dumbbell /> },
+      { value: "mixed", label: "Un mélange des deux", hint: "Le meilleur exercice selon le muscle", icon: <Shuffle /> },
     ] },
   },
 
@@ -257,9 +268,14 @@ export const SCREENS: Screen[] = [
   {
     id: "structure", section: "Motivation", title: () => "Tu fonctionnes plutôt…",
     kind: { type: "choice", field: "structure", options: () => [
-      { value: "structured", label: "Avec un cadre précis", hint: "Jours et menus fixés", icon: <CalendarClock /> },
-      { value: "flexible", label: "Avec de la souplesse", hint: "Je m'organise au jour le jour", icon: <Shuffle /> },
+      { value: "structured", label: "Avec un cadre précis", hint: "Mêmes jours d'entraînement chaque semaine", icon: <CalendarClock /> },
+      { value: "flexible", label: "Avec de la souplesse", hint: "Mes jours changent d'une semaine à l'autre : je fais la séance suivante quand je peux", icon: <Shuffle /> },
     ] },
+  },
+  {
+    id: "trainingDays", section: "Motivation", title: (d) => `Quels jours t'entraînes-tu ? (${d.daysPerWeek ?? "?"} jours)`, subtitle: "Modifiable à tout moment depuis l'onglet Entraînement.",
+    when: (d) => d.structure === "structured",
+    kind: { type: "weekdays" }, optional: true,
   },
   {
     id: "reminders", section: "Motivation", title: () => "Veux-tu des rappels ?", subtitle: "Notifications de séance et de pesée. Modifiable à tout moment.",
@@ -281,6 +297,7 @@ export const SCREENS: Screen[] = [
         .filter((k) => k !== "pregnancy" || d.sex === "female")
         .map((k) => ({ value: k, label: MEDICAL_LABEL[k], icon: k === "pregnancy" ? <Baby /> : undefined })) },
   },
+  { id: "extraNotes", section: "Sécurité", title: () => "Autre chose à savoir ?", subtitle: "Facultatif. Contraintes d'horaires, machines indisponibles, préférences… Ces infos sont prises en compte par l'ajustement IA.", kind: { type: "notes" }, optional: true },
   { id: "consent", section: "Sécurité", title: () => "Dernière étape : ton accord", kind: { type: "consent" } },
 ];
 

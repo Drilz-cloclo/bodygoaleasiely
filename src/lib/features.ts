@@ -10,16 +10,17 @@ export type Feature =
   | "full_stats"
   | "auto_adaptation"
   | "ai_coach"
+  | "ai_adjust"
   | "deep_analysis"
   | "specialized_programs"
   | "advanced_tracking";
 
 export const TIER_FEATURES: Record<Tier, Feature[]> = {
   free: ["questionnaire", "initial_program", "basic_tracking"],
-  premium: ["questionnaire", "initial_program", "basic_tracking", "advanced_nutrition", "custom_programs", "full_stats", "auto_adaptation"],
+  premium: ["questionnaire", "initial_program", "basic_tracking", "advanced_nutrition", "custom_programs", "full_stats", "auto_adaptation", "ai_adjust"],
   elite: [
     "questionnaire", "initial_program", "basic_tracking", "advanced_nutrition", "custom_programs", "full_stats", "auto_adaptation",
-    "ai_coach", "deep_analysis", "specialized_programs", "advanced_tracking",
+    "ai_adjust", "ai_coach", "deep_analysis", "specialized_programs", "advanced_tracking",
   ],
 };
 
@@ -28,13 +29,13 @@ export const TIER_INFO: Record<Tier, { name: string; price: string; tagline: str
     name: "Free",
     price: "0 €",
     tagline: "Pour démarrer",
-    perks: ["Questionnaire et profil physique", "Programme initial personnalisé", "Calories et macros", "Suivi du poids et des séances"],
+    perks: ["Questionnaire et profil physique", "Programme initial personnalisé", "Calories, macros et liste d'aliments du jour", "Ajustements instantanés (commandes simples)", "Suivi du poids et des séances"],
   },
   premium: {
     name: "Premium",
     price: "9,99 € / mois",
     tagline: "Pour progresser",
-    perks: ["Menus et recettes personnalisés", "Liste de courses et remplacements intelligents", "Statistiques complètes", "Recalibrage automatique des calories", "Personnalisation du programme"],
+    perks: ["Ajustement par IA en langage naturel", "Menus et recettes personnalisés", "Liste de courses et remplacements intelligents", "Statistiques complètes", "Recalibrage automatique des calories", "Personnalisation du programme"],
   },
   elite: {
     name: "Elite",

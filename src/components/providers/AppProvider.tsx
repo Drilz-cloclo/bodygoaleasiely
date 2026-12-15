@@ -15,7 +15,18 @@ import type {
   UserProfile,
   WorkoutSessionLog,
 } from "@/lib/types";
-import { calorieBounds, computeNutritionTargets, generateMealPlan, generatePlan, mergeConfig, type EngineConfig } from "@/lib/engine";
+import {
+  calorieBounds,
+  computeNutritionTargets,
+  generateMealPlan,
+  generatePlan,
+  mergeConfig,
+  normalizeDays,
+  rebuildPlan,
+  withTrainingDays,
+  type EngineConfig,
+  type RebuildOptions,
+} from "@/lib/engine";
 import { EMPTY_USER_DATA, type ContentData, type ContentKind, type ContentRepository, type Repository, type SessionUser } from "@/lib/store/repository";
 import { LocalContentRepository, LocalRepository } from "@/lib/store/localRepository";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -29,6 +40,15 @@ import type { Food } from "@/lib/types";
 import { todayISO, uid } from "@/lib/utils";
 
 const DEFAULT_CONTENT: ContentData = { exercises: EXERCISES, foods: FOODS, recipes: RECIPES, models: PHYSICAL_MODELS, references: REFERENCES, rules: null };
+
+export interface PlanSnapshot {
+  questionnaire: Questionnaire;
+  plan: GeneratedPlan;
+  planValidated: boolean;
+  calorieOverride?: number;
+  exerciseSwaps: Record<string, string>;
+  mealPlan: MealPlan | null;
+}
 
 interface AppState {
   ready: boolean;
@@ -47,7 +67,12 @@ interface AppState {
   submitQuestionnaire(q: Questionnaire): Promise<GeneratedPlan>;
   validatePlan(): Promise<void>;
   /** Met à jour des réponses (ex. objectif plus réaliste) et régénère le plan sans repasser par la validation. */
-  updateQuestionnaire(q: Questionnaire): Promise<void>;
+  /** Applique un questionnaire modifié. Par défaut, conserve les ajustements déjà faits (voir rebuildPlan). */
+  updateQuestionnaire(q: Questionnaire, opts?: RebuildOptions): Promise<GeneratedPlan>;
+  /** Restaure un état antérieur (annulation d'un ajustement). */
+  restoreSnapshot(snap: PlanSnapshot): Promise<void>;
+  /** Change le mode de planification et/ou les jours d'entraînement (0 = lundi). */
+  setSchedule(mode: "fixed" | "flexible", days: number[]): Promise<void>;
   patchPlan(patch: Partial<GeneratedPlan>): Promise<void>;
   saveTrainingProgram(program: TrainingProgram, swaps?: Record<string, string>): Promise<void>;
   applyCalories(calories: number | undefined, recommendation?: Recommendation): Promise<void>;
@@ -159,13 +184,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await repo.saveMealPlan(mp);
       patch((d) => ({ ...d, planValidated: true, mealPlan: mp }));
     },
-    async updateQuestionnaire(q) {
-      const plan = generatePlan(q, content4plan, cfg);
-      const mp = generateMealPlan(plan.nutrition, q, content.foods, content.recipes);
+    async updateQuestionnaire(q, opts) {
+      const prev = data.plan ? { plan: data.plan, calorieOverride: data.calorieOverride, swaps: data.exerciseSwaps } : null;
+      const next = rebuildPlan(prev, q, content4plan, cfg, opts);
+      const mp = generateMealPlan(next.plan.nutrition, q, content.foods, content.recipes);
       await repo.saveQuestionnaire(q);
-      await repo.savePlan(plan, true, undefined, {});
+      await repo.savePlan(next.plan, true, next.calorieOverride, next.swaps);
       await repo.saveMealPlan(mp);
-      patch((d) => ({ ...d, questionnaire: q, plan, planValidated: true, calorieOverride: undefined, exerciseSwaps: {}, mealPlan: mp }));
+      patch((d) => ({ ...d, questionnaire: q, plan: next.plan, planValidated: true, calorieOverride: next.calorieOverride, exerciseSwaps: next.swaps, mealPlan: mp }));
+      return next.plan;
+    },
+    async restoreSnapshot(snap) {
+      await repo.saveQuestionnaire(snap.questionnaire);
+      await repo.savePlan(snap.plan, snap.planValidated, snap.calorieOverride, snap.exerciseSwaps);
+      if (snap.mealPlan) await repo.saveMealPlan(snap.mealPlan);
+      patch((d) => ({ ...d, ...snap, mealPlan: snap.mealPlan ?? d.mealPlan }));
+    },
+    async setSchedule(mode, days) {
+      if (!data.plan || !data.questionnaire) return;
+      const chosen = normalizeDays(days);
+      const structure = mode === "flexible" ? "flexible" : "structured";
+      const count = chosen.length;
+      if (mode === "fixed" && count >= 2 && count <= 6 && count !== data.questionnaire.daysPerWeek) {
+        // Nombre de séances différent : le programme est recalculé (répartition du volume).
+        await value.updateQuestionnaire({ ...data.questionnaire, structure, trainingDays: chosen, daysPerWeek: count as Questionnaire["daysPerWeek"] });
+        return;
+      }
+      const q: Questionnaire = { ...data.questionnaire, structure, trainingDays: mode === "fixed" && count === data.questionnaire.daysPerWeek ? chosen : data.questionnaire.trainingDays };
+      const plan = { ...data.plan, training: withTrainingDays(data.plan.training, q.trainingDays ?? [], mode) };
+      await repo.saveQuestionnaire(q);
+      await repo.savePlan(plan, data.planValidated, data.calorieOverride, data.exerciseSwaps);
+      patch((d) => ({ ...d, questionnaire: q, plan }));
     },
     async patchPlan(p) {
       if (!data.plan) return;

@@ -83,6 +83,9 @@ export function buildCoachContext(data: UserData, foods: Map<string, Food>, exer
       injuries: q.injuries,
       coachTone: q.coachTone,
       mainObstacle: q.obstacle,
+      scheduleMode: plan.training.scheduleMode ?? "fixed",
+      equipmentPref: q.equipmentPref ?? "mixed",
+      notes: q.extraNotes ?? "",
     },
     facts: {
       weighIns14d: series.filter((p) => within(p.date, 14)).map((p) => ({ date: p.date, weightKg: p.weight })),

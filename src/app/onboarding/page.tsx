@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, Save, ShieldCheck, X } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
-import { Button, Input, Label, Progress, Select } from "@/components/ui";
+import { Button, Input, Label, Progress, Select, Textarea } from "@/components/ui";
 import { useApp } from "@/components/providers/AppProvider";
 import { ChoiceCards, MultiChips, NumberStepper } from "@/components/onboarding/fields";
 import { BodyGallery, TargetPicker } from "@/components/onboarding/BodyPickers";
@@ -330,9 +330,59 @@ function ScreenBody({ screen, draft, update, consent, setConsent }: { screen: Sc
       return <Measurements draft={draft} update={update} />;
     case "dislikes":
       return <Dislikes draft={draft} update={update} />;
+    case "weekdays":
+      return <WeekdayPicker draft={draft} update={update} />;
+    case "notes":
+      return (
+        <div>
+          <Textarea
+            value={draft.extraNotes ?? ""}
+            onChange={(e) => update({ ...draft, extraNotes: e.target.value.slice(0, 800) })}
+            rows={6}
+            placeholder="Ex. Je travaille en horaires décalés, la salle est bondée le soir, je n'aime pas le squat barre, je mange au self le midi…"
+            aria-label="Informations complémentaires"
+          />
+          <p className="mt-2 text-right text-[11px] text-subtle">{(draft.extraNotes ?? "").length}/800</p>
+        </div>
+      );
     case "consent":
       return <Consent draft={draft} consent={consent} setConsent={setConsent} />;
   }
+}
+
+const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
+
+function WeekdayPicker({ draft, update }: { draft: Draft; update: (d: Draft) => void }) {
+  const target = draft.daysPerWeek ?? 3;
+  const days = draft.trainingDays ?? [];
+  const toggle = (i: number) => {
+    const next = days.includes(i) ? days.filter((x) => x !== i) : [...days, i].sort((a, b) => a - b);
+    update({ ...draft, trainingDays: next });
+  };
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {WEEKDAYS.map((d, i) => (
+          <button
+            key={d}
+            type="button"
+            aria-pressed={days.includes(i)}
+            onClick={() => toggle(i)}
+            className={cn("rounded-2xl border px-4 py-4 text-sm font-medium transition", days.includes(i) ? "border-accent bg-accent/10 text-fg" : "border-border bg-surface hover:border-border-strong")}
+          >
+            {d}
+          </button>
+        ))}
+      </div>
+      <p className={cn("mt-4 text-sm", days.length && days.length !== target ? "text-amber" : "text-muted")}>
+        {days.length === 0
+          ? `Choisis ${target} jours, ou passe : on répartira les séances avec des jours de repos intercalés.`
+          : days.length === target
+            ? `Parfait : ${target} séances placées sur ces jours.`
+            : `Sélectionne exactement ${target} jours (${days.length} choisis), ou ajuste le nombre de séances à l'étape « jours par semaine ».`}
+      </p>
+    </div>
+  );
 }
 
 function NeedSex() {
@@ -474,6 +524,10 @@ function isValid(s: Screen, d: Draft, consent: boolean): boolean {
     }
     case "dislikes":
       return true;
+    case "weekdays":
+      return !d.trainingDays?.length || d.trainingDays.length === d.daysPerWeek;
+    case "notes":
+      return true;
     case "consent":
       return consent;
   }
@@ -487,5 +541,9 @@ function toQuestionnaire(d: Draft): Questionnaire {
   q.reminders = !!d.reminders;
   if (q.measuredBodyFat === undefined) delete q.bodyFatMethod;
   if (q.sex === "male") delete q.hipCm;
+  if (q.structure !== "structured" || q.trainingDays?.length !== q.daysPerWeek) delete q.trainingDays;
+  if (q.location !== "gym") delete q.equipmentPref;
+  q.extraNotes = d.extraNotes?.trim() || undefined;
+  if (!q.extraNotes) delete q.extraNotes;
   return q;
 }
