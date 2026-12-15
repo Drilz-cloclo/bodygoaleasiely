@@ -3,6 +3,7 @@ import type { EngineConfig } from "./config";
 import { adherence, dailyIntake, daysBetween, recalibrate, toISODate, weightSeries, weightTrendPerWeek } from "./adaptation";
 import { detectPerformanceDecline, mesocycleWeek, personalRecords } from "./progression";
 import { alternativesFor, LOCATION_EQUIPMENT } from "./training";
+import { trainingAnswer } from "./coachTraining";
 
 /**
  * Contexte transmis au coach (règles locales ou modèle de langage).
@@ -43,7 +44,11 @@ export interface CoachContext {
     performanceDecline: string[];
     mesocycleWeek: number;
     deloadWeek: boolean;
+    /** Calcul du moteur pour la question posée (charges, séance du jour…), si elle en relève. */
+    engineAnswer?: string | null;
   };
+  /** Programme détaillé : prescription de chaque séance et dernières séries enregistrées. */
+  program?: { day: string; minutes: number; exercises: { name: string; sets: number; reps: string; rir: number; restSec: number; last?: string }[] }[];
 }
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -128,6 +133,21 @@ export function buildCoachContext(data: UserData, foods: Map<string, Food>, exer
       mesocycleWeek: meso.index + 1,
       deloadWeek: meso.isDeload,
     },
+    program: plan.training.days.map((d) => ({
+      day: d.name,
+      minutes: d.estimatedMinutes,
+      exercises: d.exercises.map((p) => {
+        const last = [...data.workouts].sort((a, b) => b.date.localeCompare(a.date)).map((w) => ({ date: w.date, sets: w.sets.filter((x) => x.exerciseId === p.exerciseId && x.completed) })).find((w) => w.sets.length);
+        return {
+          name: exercises.get(p.exerciseId)?.name ?? p.exerciseId,
+          sets: p.sets,
+          reps: `${p.repRange[0]}-${p.repRange[1]}`,
+          rir: p.rir,
+          restSec: p.restSec,
+          last: last ? `${last.date} : ${last.sets.map((x) => `${x.weightKg}×${x.reps}`).join(", ")}` : undefined,
+        };
+      }),
+    })),
   };
 }
 
@@ -142,7 +162,9 @@ function section(title: string, lines: (string | false | null | undefined)[]) {
  * Coach à base de règles : fonctionne sans clé d'API.
  * Il ne répond qu'à partir des données et des calculs du moteur, en distinguant faits / estimations / conseils.
  */
-export function ruleBasedAnswer(question: string, ctx: CoachContext, data: UserData, exercises: Exercise[]): string {
+export function ruleBasedAnswer(question: string, ctx: CoachContext, data: UserData, exercises: Exercise[], cfg?: EngineConfig, today = new Date()): string {
+  const direct = ctx.analysis.engineAnswer ?? (cfg ? trainingAnswer(question, data, exercises, cfg, today) : null);
+  if (direct) return direct;
   const q = question.toLowerCase();
   const f = ctx.facts;
   const e = ctx.estimates;
@@ -218,12 +240,19 @@ export function ruleBasedAnswer(question: string, ctx: CoachContext, data: UserD
       f.avgSleep7d !== null && f.avgSleep7d < 7 ? "Améliore ton sommeil (objectif 7-9 h)." : null,
     ]));
   } else {
-    out.push(section("Résumé de ta situation", [
-      `Phase : ${PHASE_FR[e.phase]}, cible ${e.caloriesTarget} kcal, ${e.proteinG} g de protéines.`,
-      `Tendance du poids : ${trendTxt}.`,
-      `Adhérence (7 j) : ${a.adherence7d} %.`,
-    ]));
-    out.push("Je peux t'aider sur : stagnation du poids, calories, remplacement d'exercice, semaine chargée, baisse de performance, organisation des repas, amélioration du programme.");
+    out.push(
+      "**Je n'ai pas trouvé de réponse précise à cette question avec l'analyse locale.** Reformule avec des détails concrets, par exemple :",
+    );
+    out.push(
+      [
+        "- « 120 kg, 12 reps en première série au développé couché guidé, je fais quoi ? » → charge exacte de la série suivante",
+        "- « Combien je mets au squat ? » → charge d'après ton historique",
+        "- « C'est quoi ma séance aujourd'hui ? » → exercices, séries, charges",
+        "- « Pourquoi mon poids stagne ? », « Combien de calories ? », « Par quoi remplacer le leg curl ? »",
+        "- Pour **modifier** ton programme (jours, organisation, points faibles, aliments…), écris-le directement : je te propose de l'appliquer.",
+      ].join("\n"),
+    );
+    out.push(section("Ta situation en bref", [`Phase : ${PHASE_FR[e.phase]}, cible ${e.caloriesTarget} kcal, ${e.proteinG} g de protéines.`, `Tendance du poids : ${trendTxt}.`]));
   }
   out.push("_Je ne pose pas de diagnostic médical. En cas de douleur, de malaise ou de doute de santé, consulte un professionnel._");
   return out.filter(Boolean).join("\n\n");
@@ -233,10 +262,13 @@ export const COACH_SYSTEM_PROMPT = `Tu es le coach de BodyGoalEasiely, une appli
 
 Règles impératives :
 - Tu t'appuies UNIQUEMENT sur le contexte JSON fourni. Les champs "facts" sont des données enregistrées par l'utilisateur ; "estimates" et "analysis" sont des calculs du moteur algorithmique de l'application.
-- Tu distingues explicitement dans ta réponse : les faits (données enregistrées), les estimations (moteur) et tes hypothèses.
+- Pour les questions d'analyse, distingue les faits (données enregistrées), les estimations (moteur) et tes hypothèses. Pour une question pratique, va droit au but.
 - Tu n'inventes jamais de mesure, de résultat, de poids ou de performance. Si une donnée manque, dis-le et explique comment l'enregistrer.
 - Tu ne calcules pas toi-même de nouvelles cibles caloriques ou de macronutriments : tu reprends celles du moteur (estimates, analysis.recalibration). Tu peux expliquer comment elles ont été obtenues.
 - Tu ne poses jamais de diagnostic médical. En cas de douleur, malaise, symptôme ou condition médicale, tu orientes vers un professionnel de santé.
 - Tu ne culpabilises jamais. Adapte le ton à profile.coachTone ("encouraging" = bienveillant, "demanding" = direct et exigeant, mais toujours respectueux).
 - Pas de régime extrême, pas de déficit excessif, pas de promesse de résultat garanti.
-- Réponses concises (150 à 300 mots), structurées avec des titres courts en gras et des listes.`;
+- Commence TOUJOURS par la réponse directe à la question, en une phrase concrète (en gras pour un chiffre clé : charge, répétitions, calories). Puis seulement les explications utiles.
+- Longueur adaptée : question pratique (charge, séance, exercice) → 2 à 6 lignes ; question d'analyse (stagnation, plan) → 150 à 300 mots maximum.
+- Questions d'entraînement : appuie-toi sur "program" (séries, répétitions, RIR, repos, dernières charges). Si "analysis.engineAnswer" est présent, c'est le calcul du moteur pour cette question précise : reprends exactement ses charges et ses répétitions, ne recalcule pas.
+- Si la personne demande une modification de son programme ou de sa nutrition, indique-lui qu'elle peut l'écrire dans la fenêtre « Ajuster » (ou le bouton « Appliquer » proposé sous ta réponse).`;

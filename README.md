@@ -21,7 +21,7 @@ Les calculs viennent d'un **moteur algorithmique déterministe** fondé sur des 
 | Nutrition (`/app/nutrition`) | **Liste d'aliments du jour** (portions par groupe, aliments classés avec quantités, jour d'entraînement / repos), journal, idées de repas et menus de la semaine, recettes, base de 134 aliments + Open Food Facts, aliments et recettes personnels, remplacement intelligent, liste de courses et budget |
 | Ajuster (bouton flottant) | Demande en langage naturel (« je ne peux pas le mardi », « plus de machines », « les jambes c'est mon point fort, priorise dos et pecs », « je n'aime pas le thon ») appliquée instantanément au programme et à la nutrition, annulable |
 | Progrès (`/app/progress`) | Courbes, tour de taille, photos privées, comparateur avant/après, bilans hebdomadaire et mensuel |
-| Coach (`/app/coach`) | Coach IA fondé sur les données réelles ; repli automatique sur l'analyse du moteur |
+| Coach (`/app/coach`) | Coach IA fondé sur les données réelles ; en séance, charge exacte de la série suivante à partir de « 120 kg × 12 au développé couché guidé » ; séance du jour avec charges ; modifications de programme applicables d'un geste ; repli automatique sur l'analyse du moteur |
 | Objectifs (`/app/goals`) | Objectifs du jour, défis de la semaine, badges, niveaux, série avec joker, propositions d'allègement |
 | Paramètres (`/app/settings`) | Profil, consentements, export JSON, suppression du compte, rappels, abonnement |
 | Administration (`/admin`) | Utilisateurs et forfaits, exercices, aliments, recettes, modèles et images, références, règles du moteur |

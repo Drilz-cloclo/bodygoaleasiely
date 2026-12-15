@@ -1,21 +1,30 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Bot, Cpu, Eraser, Loader2, Send, User } from "lucide-react";
-import { Badge, Button, Card, Textarea } from "@/components/ui";
+import { Bot, Check, Cpu, Eraser, Loader2, Send, User, Wand2 } from "lucide-react";
+import { Badge, Button, Card, Textarea, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/app/AppShell";
 import { FeatureGate } from "@/components/app/FeatureGate";
 import { useApp } from "@/components/providers/AppProvider";
-import { buildCoachContext, ruleBasedAnswer } from "@/lib/engine";
+import { applyAdjustments, buildCoachContext, parseCommand, ruleBasedAnswer, trainingAnswer, type AdjustAction } from "@/lib/engine";
 import { getSupabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-type Msg = { role: "user" | "assistant"; content: string; source?: "llm" | "rules"; note?: string };
+type Msg = {
+  role: "user" | "assistant";
+  content: string;
+  source?: "llm" | "rules";
+  note?: string;
+  /** Modification du programme détectée dans la question : proposée, appliquée d'un geste. */
+  proposal?: { actions: AdjustAction[]; changes: string[]; applied?: boolean };
+};
 
 const SUGGESTIONS = [
+  "120 kg × 12 au développé couché guidé en 1re série, je fais quoi ?",
+  "C'est quoi ma séance aujourd'hui ?",
+  "Combien je mets au squat ?",
   "Pourquoi mon poids stagne ?",
   "Combien de calories dois-je manger ?",
-  "Par quoi remplacer un exercice ?",
   "J'ai une semaine chargée, comment m'organiser ?",
   "Mes performances baissent, que faire ?",
   "Comment organiser mes repas ?",
@@ -34,7 +43,9 @@ export default function CoachPage() {
 }
 
 function Chat() {
-  const { data, foodsById, content, cfg, mode } = useApp();
+  const app = useApp();
+  const { data, foodsById, content, cfg, mode } = app;
+  const toast = useToast();
   const key = `bge.coach.${data.profile?.id}`;
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -65,6 +76,9 @@ function Chat() {
     setInput("");
     const ctx = buildCoachContext(data, foodsById, exById, cfg);
     if (!ctx) return;
+    // Calcul du moteur pour cette question (charges, séance du jour) : utilisé tel quel ou transmis à l'IA.
+    ctx.analysis.engineAnswer = trainingAnswer(qtext, data, content.exercises, cfg);
+    const proposal = ctx.analysis.engineAnswer ? undefined : detectProposal(qtext);
     const history = msgs.map(({ role, content }) => ({ role, content }));
     setMsgs((m) => [...m, { role: "user", content: qtext }]);
     setBusy(true);
@@ -78,18 +92,47 @@ function Chat() {
       if (llmAvailable === false) throw new NoLlm();
       const res = await fetch("/api/coach", { method: "POST", headers, body: JSON.stringify({ question: qtext, context: ctx, history }) });
       const j = (await res.json().catch(() => ({}))) as { answer?: string; fallback?: boolean; message?: string; error?: string };
-      if (res.ok && j.answer) answer = { role: "assistant", content: j.answer, source: "llm" };
-      else answer = { role: "assistant", content: ruleBasedAnswer(qtext, ctx, data, content.exercises), source: "rules", note: j.message ?? j.error ?? (res.status === 501 ? "Coach IA non configuré sur ce serveur : réponse du moteur à règles." : undefined) };
+      if (res.ok && j.answer) answer = { role: "assistant", content: j.answer, source: "llm", proposal };
+      else answer = { role: "assistant", content: ruleAnswer(qtext, ctx, proposal), source: "rules", proposal, note: j.message ?? j.error ?? (res.status === 501 ? "Coach IA non configuré sur ce serveur : réponse du moteur à règles." : undefined) };
     } catch (e) {
       answer = {
         role: "assistant",
-        content: ruleBasedAnswer(qtext, ctx, data, content.exercises),
+        content: ruleAnswer(qtext, ctx, proposal),
         source: "rules",
+        proposal,
         note: e instanceof NoLlm ? "Coach IA non configuré sur ce serveur : réponse du moteur à règles." : "Hors ligne : réponse du moteur à règles.",
       };
     }
     setMsgs((m) => [...m, answer!]);
     setBusy(false);
+  }
+
+  function detectProposal(text: string): Msg["proposal"] {
+    const q = data.questionnaire;
+    const plan = data.plan;
+    if (!q || !plan) return undefined;
+    const actx = { exercises: content.exercises, foods: content.foods, program: plan.training, currentCalories: data.calorieOverride ?? plan.nutrition.calories };
+    const parsed = parseCommand(text, { ...actx, questionnaire: q });
+    if (!parsed.understood) return undefined;
+    const res = applyAdjustments(q, parsed.actions, actx);
+    return res.changes.length ? { actions: parsed.actions, changes: res.changes } : undefined;
+  }
+
+  function ruleAnswer(text: string, ctx: NonNullable<ReturnType<typeof buildCoachContext>>, proposal: Msg["proposal"]) {
+    if (proposal) return "**C'est une modification de ton programme.** Voici ce que je peux appliquer tout de suite :";
+    return ruleBasedAnswer(text, ctx, data, content.exercises, cfg);
+  }
+
+  async function applyProposal(index: number) {
+    const m = msgs[index];
+    const q = data.questionnaire;
+    const plan = data.plan;
+    if (!m?.proposal || !q || !plan) return;
+    const actx = { exercises: content.exercises, foods: content.foods, program: plan.training, currentCalories: data.calorieOverride ?? plan.nutrition.calories };
+    const res = applyAdjustments(q, m.proposal.actions, actx);
+    await app.updateQuestionnaire(res.questionnaire, { calories: res.calories, stepsTarget: res.stepsTarget });
+    setMsgs((all) => all.map((x, i) => (i === index && x.proposal ? { ...x, proposal: { ...x.proposal, applied: true } } : x)));
+    toast("Programme mis à jour.");
   }
 
   return (
@@ -116,6 +159,20 @@ function Chat() {
                   </div>
                 )}
                 <RichText text={m.content} />
+                {m.proposal && (
+                  <div className="mt-3 rounded-xl border border-accent/30 bg-accent/[0.06] p-3">
+                    <ul className="space-y-1 text-xs">
+                      {m.proposal.changes.map((c) => (
+                        <li key={c} className="flex gap-2">
+                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" /> {c}
+                        </li>
+                      ))}
+                    </ul>
+                    <Button size="sm" className="mt-3" disabled={m.proposal.applied} onClick={() => applyProposal(i)}>
+                      {m.proposal.applied ? <><Check /> Appliqué</> : <><Wand2 /> Appliquer à mon programme</>}
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
           ))}

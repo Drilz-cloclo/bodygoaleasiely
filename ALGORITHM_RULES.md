@@ -221,6 +221,22 @@ Plutôt que des repas imposés, un nombre de **portions par groupe** et une gran
   encore compatibles et l'objectif de pas, et applique `calorieBounds`. Le modèle ne calcule jamais lui-même calories ou programme.
 - Chaque ajustement est annulable (instantané de l'état précédent).
 
+## 11 ter. Coach en séance (`coachTraining.ts`)
+
+- Lecture d'une série décrite en langage courant : exercice (noms, abréviations « dc », « sdt », « smith »…, priorité aux
+  exercices du programme), charge (« 120kg », « 100 x 8 »), répétitions (chiffres ou lettres), numéro de série, échec
+  (« max », « à fond ») ou répétitions en réserve (« il m'en restait 2 »).
+- 1RM estimé par Epley avec les répétitions en réserve (supposées à 1 si non dites). Fatigue intra-séance : × 0,97 après une
+  série à l'échec, × 0,98 à 1 RIR, × 0,99 au-delà.
+- Charge suivante comparée à la prescription du programme (fourchette, RIR de la semaine du cycle) : au-dessus de la fourchette
+  → +1 cran minimum (2,5 kg barre/machine, 2 kg haltères) ; dans la fourchette → même charge ; en dessous → −1 cran minimum.
+  Répétitions visées = répétitions prédites à la marge visée, bornées à la fourchette. Prochaine séance : charge pour le bas de
+  la fourchette + 1 répétition, puis double progression.
+- Le coach répond d'abord par la consigne (« **prochaine série : X kg × N répétitions** »), puis les explications. Avec le
+  modèle de langage, ce calcul lui est transmis (`analysis.engineAnswer`) avec le programme détaillé : il reprend les chiffres.
+- Une question qui est en fait une modification (« j'ai tout le temps faim », « plus de séance le mardi ») affiche les
+  changements proposés et un bouton « Appliquer à mon programme ».
+
 ## 12. Motivation sans culpabilisation (`gamification.ts`)
 
 XP : séance 50, journée de journal 10, objectif de pas 10, pesée 5, point du jour 5 ; niveaux progressifs. Série de jours actifs avec
