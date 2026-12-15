@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { ACTION_TYPES, type AdjustAction } from "@/lib/engine/adjust";
+import { SPLIT_CATALOG } from "@/lib/engine/training";
 import { COACH_MODEL } from "./coachLLM";
 
 // Ajustement en langage naturel : le modèle transforme la demande en actions structurées.
@@ -10,10 +11,13 @@ const SYSTEM = `Tu es l'assistant d'ajustement de BodyGoalEasiely, une applicati
 Ta mission : transformer ce que dit la personne en modifications concrètes de son programme, via l'outil apply_adjustments.
 
 Règles :
-- Appelle apply_adjustments dès que la demande implique un changement (planning, jours, durée, matériel, exercices, aliments, régime, allergies, repas, calories, pas, douleurs, objectif). Tu peux combiner plusieurs actions.
+- Appelle apply_adjustments dès que la demande implique un changement (planning, jours, durée, organisation des séances, points faibles/forts, matériel, exercices, aliments, régime, allergies, repas, calories, pas, douleurs, objectif). Tu peux combiner plusieurs actions.
 - N'utilise que des identifiants présents dans les catalogues fournis (exercices, aliments). Jours : 0 = lundi … 6 = dimanche.
 - Si les jours d'entraînement de la personne changent d'une semaine à l'autre, utilise set_schedule_mode avec "flexible".
 - Pour un exercice à remplacer, exclus-le (exclude_exercises) : le moteur choisit automatiquement une alternative compatible avec le matériel et les douleurs. Pour « plus de machines », utilise set_equipment_pref "machines".
+- Organisation des séances : plusieurs découpages mènent au même objectif. Si la personne décrit l'organisation qu'elle aime (« pecs-biceps / dos-triceps / jambes / épaules », « PPL », « haut/bas »…), utilise set_split avec l'identifiant le plus proche ; s'il faut changer le nombre de séances, le moteur l'ajuste. Si elle cite des noms seulement comme exemples, ne change pas l'organisation.
+- Points faibles (« en retard », « à prioriser ») : add_priority_muscles. Points forts ou « trop de séances de X » : add_maintain_muscles ; le moteur remplace alors la 2e séance de ce groupe par une séance points faibles et garde un volume d'entretien. « Abdos à chaque séance » : set_abs_every_session 1.
+- Le moteur ajuste lui-même le nombre de séries et d'exercices pour tenir dans la durée de séance ; n'invente pas de volume.
 - Calories : le moteur borne toujours les valeurs (plancher de sécurité, déficit maximal). N'encourage jamais un régime extrême. Pour la faim, préfère adjust_calories de +100 à +200.
 - Douleur : ajoute la zone (add_injuries) et conseille de consulter un professionnel si elle persiste. Ne pose jamais de diagnostic.
 - Toute information utile qui ne correspond à aucune action (horaires, contraintes, goûts) : add_note.
@@ -57,7 +61,9 @@ set_equipment_pref text "machines"|"free"|"mixed" · set_location text "gym"|"ho
 exclude_exercises ids · include_exercises ids · dislike_foods ids · like_foods ids
 set_diet text "omnivore"|"vegetarian"|"vegan"|"pescatarian"|"halal"|"no_pork" · add_allergies / remove_allergies ids parmi gluten, lactose, nuts, peanuts, eggs, fish, shellfish, soy
 set_meals_per_day number 2–5 · set_calories number · adjust_calories number (-300..300) · reset_calories · set_steps number
-add_injuries / remove_injuries ids parmi shoulder, knee, lower_back, wrist_elbow, hip, neck, ankle · set_goal text muscle_gain|fat_loss|recomposition|strength|endurance · add_note text`;
+add_injuries / remove_injuries ids parmi shoulder, knee, lower_back, wrist_elbow, hip, neck, ankle · set_goal text muscle_gain|fat_loss|recomposition|strength|endurance · add_note text
+set_split text parmi ${SPLIT_CATALOG.map((c) => `${c.id} (${c.name}, ${c.minDays === c.maxDays ? c.minDays : `${c.minDays}-${c.maxDays}`} séances)`).join(", ")}, ou "auto" (recommandation du moteur)
+add_priority_muscles / add_maintain_muscles ids parmi chest, back, shoulders, arms, legs, glutes, abs · clear_muscle_priorities · set_abs_every_session number 1|0`;
 
 export type AdjustTurn = { role: "user" | "assistant"; content: string };
 

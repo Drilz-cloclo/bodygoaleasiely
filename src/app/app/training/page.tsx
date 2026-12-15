@@ -11,6 +11,7 @@ import { LineTrend } from "@/components/charts/LineTrend";
 import { ExerciseDetail } from "@/components/training/ExerciseDetail";
 import { ProgramDays, WeekStrip } from "@/components/training/ProgramWeek";
 import { ScheduleEditor } from "@/components/training/ScheduleEditor";
+import { SplitEditor } from "@/components/training/SplitEditor";
 import { useApp } from "@/components/providers/AppProvider";
 import { detectPerformanceDecline, e1rmSeries, mesocycleWeek, nextSession, personalRecords } from "@/lib/engine";
 import { EQUIPMENT_LABEL, MUSCLE_LABEL } from "@/lib/labels";
@@ -113,6 +114,8 @@ function ProgramTab() {
           );
         })}
       </div>
+
+      <SplitEditor />
 
       <ScheduleEditor />
 

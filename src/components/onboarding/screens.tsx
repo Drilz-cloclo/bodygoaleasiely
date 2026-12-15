@@ -43,7 +43,7 @@ export type ScreenKind =
   | { type: "number"; field: "heightCm" | "weightKg"; min: number; max: number; step: number; unit: string; placeholder: string }
   | { type: "slider"; field: "sleepHours"; min: number; max: number; step: number; unit: string }
   | { type: "choice"; field: keyof Questionnaire; options: (d: Draft) => Opt<string | number>[]; columns?: 1 | 2 | 3 }
-  | { type: "multi"; field: "allergies" | "motivations" | "injuries" | "medical"; options: (d: Draft) => Opt<string>[]; noneLabel?: string }
+  | { type: "multi"; field: "allergies" | "motivations" | "injuries" | "medical" | "priorityMuscles" | "maintainMuscles"; options: (d: Draft) => Opt<string>[]; noneLabel?: string }
   | { type: "currentBody" }
   | { type: "targetBody" }
   | { type: "measurements" }
@@ -65,6 +65,16 @@ export interface Screen {
 export const SECTIONS = ["Profil", "Physique actuel", "Objectif", "Expérience", "Mode de vie", "Alimentation", "Motivation", "Sécurité"];
 
 const yes = (d: Draft) => d.firstName ? `, ${d.firstName}` : "";
+
+const MUSCLE_GROUP_OPTIONS: Opt<string>[] = [
+  { value: "chest", label: "Pectoraux" },
+  { value: "back", label: "Dos" },
+  { value: "shoulders", label: "Épaules" },
+  { value: "arms", label: "Bras" },
+  { value: "legs", label: "Jambes" },
+  { value: "glutes", label: "Fessiers" },
+  { value: "abs", label: "Abdos" },
+];
 
 export const SCREENS: Screen[] = [
   // 1 — Profil
@@ -145,6 +155,18 @@ export const SCREENS: Screen[] = [
       { value: "free", label: "Les poids libres", hint: "Barres et haltères en priorité", icon: <Dumbbell /> },
       { value: "mixed", label: "Un mélange des deux", hint: "Le meilleur exercice selon le muscle", icon: <Shuffle /> },
     ] },
+  },
+  {
+    id: "priorityMuscles", section: "Expérience", title: () => "As-tu des points faibles à rattraper ?", subtitle: "Facultatif. Ces muscles recevront plus de séries et plus de fréquence.",
+    when: (d) => d.level !== "beginner" && d.goal !== "endurance",
+    kind: { type: "multi", field: "priorityMuscles", noneLabel: "Aucun", options: () => MUSCLE_GROUP_OPTIONS },
+    optional: true,
+  },
+  {
+    id: "maintainMuscles", section: "Expérience", title: () => "Et des points forts ?", subtitle: "Facultatif. Volume d'entretien : pas de 2e séance dédiée, le temps gagné va à tes points faibles.",
+    when: (d) => d.level !== "beginner" && d.goal !== "endurance",
+    kind: { type: "multi", field: "maintainMuscles", noneLabel: "Aucun", options: (d) => MUSCLE_GROUP_OPTIONS.filter((o) => !(d.priorityMuscles ?? []).includes(o.value as never)) },
+    optional: true,
   },
 
   // 5 — Mode de vie

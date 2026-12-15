@@ -17,6 +17,7 @@ export type Allergen = "gluten" | "lactose" | "nuts" | "peanuts" | "eggs" | "fis
 export type CoachTone = "encouraging" | "demanding";
 export type StructurePref = "structured" | "flexible";
 export type EquipmentPref = "machines" | "free" | "mixed";
+export type MuscleGroup = "chest" | "back" | "shoulders" | "arms" | "legs" | "glutes" | "abs";
 export type TrainingYears = "none" | "lt1" | "1to3" | "3to5" | "gt5";
 export type InjuryArea = "shoulder" | "knee" | "lower_back" | "wrist_elbow" | "hip" | "neck" | "ankle";
 export type MedicalFlag =
@@ -93,6 +94,14 @@ export interface Questionnaire {
   equipmentPref?: EquipmentPref;
   /** Exercices que la personne ne veut pas faire (exclus de la sélection). */
   excludedExercises?: string[];
+  /** Organisation choisie (identifiant du catalogue de splits) ; absent = recommandation du moteur. */
+  splitPref?: string;
+  /** Points faibles : plus de volume et de fréquence. */
+  priorityMuscles?: MuscleGroup[];
+  /** Points forts : volume d'entretien. */
+  maintainMuscles?: MuscleGroup[];
+  /** Gainage / abdos ajoutés à chaque séance. */
+  absEverySession?: boolean;
   /** Informations libres transmises au moteur d'ajustement et au coach IA. */
   extraNotes?: string;
   // Étape 8 — sécurité
@@ -337,6 +346,8 @@ export interface WorkoutDay {
 
 export interface TrainingProgram {
   splitId: string;
+  /** Famille du catalogue (full_body, upper_lower, ppl…). */
+  splitFamily?: string;
   splitName: string;
   rationale: string[];
   daysPerWeek: number;

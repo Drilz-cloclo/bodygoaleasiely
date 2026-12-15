@@ -14,12 +14,12 @@ Les calculs viennent d'un **moteur algorithmique déterministe** fondé sur des 
 | Espace | Contenu |
 |---|---|
 | Accueil (`/`) | Présentation, méthode, forfaits, FAQ |
-| Questionnaire (`/onboarding`) | Jusqu'à 38 écrans, une question par écran, sauvegarde automatique, questions conditionnelles, alertes de sécurité |
+| Questionnaire (`/onboarding`) | Jusqu'à 40 écrans, une question par écran, sauvegarde automatique, questions conditionnelles, alertes de sécurité |
 | Bilan (`/bilan`) | Analyse, hypothèses et limites, calories et macros ajustables dans des bornes sûres, programme modifiable avant validation |
 | Tableau de bord (`/app`) | Poids et moyenne 7 jours, calories, macros, pas, séances, records, sommeil, régularité, recalibrage |
-| Entraînement (`/app/training`) | Programme, jours fixes modifiables ou planning flexible (séance suivante quand tu peux), préférence machines / poids libres, 129 exercices dont le parc de machines d'une grande salle, mésocycle et décharge, saisie des séries (charge, répétitions, RIR), minuterie de repos, records, historique, bibliothèque d'exercices, remplacement d'exercice |
+| Entraînement (`/app/training`) | Programme, organisation au choix (Full Body, Haut/Bas, PPL, Arnold, Pecs-Biceps / Dos-Triceps…), points faibles et points forts, abdos à chaque séance, jours fixes modifiables ou planning flexible (séance suivante quand tu peux), préférence machines / poids libres, 129 exercices dont le parc de machines d'une grande salle, mésocycle et décharge, saisie des séries (charge, répétitions, RIR), minuterie de repos, records, historique, bibliothèque d'exercices, remplacement d'exercice |
 | Nutrition (`/app/nutrition`) | **Liste d'aliments du jour** (portions par groupe, aliments classés avec quantités, jour d'entraînement / repos), journal, idées de repas et menus de la semaine, recettes, base de 134 aliments + Open Food Facts, aliments et recettes personnels, remplacement intelligent, liste de courses et budget |
-| Ajuster (bouton flottant) | Demande en langage naturel (« je ne peux pas le mardi », « plus de machines », « je n'aime pas le thon ») appliquée instantanément au programme et à la nutrition, annulable |
+| Ajuster (bouton flottant) | Demande en langage naturel (« je ne peux pas le mardi », « plus de machines », « les jambes c'est mon point fort, priorise dos et pecs », « je n'aime pas le thon ») appliquée instantanément au programme et à la nutrition, annulable |
 | Progrès (`/app/progress`) | Courbes, tour de taille, photos privées, comparateur avant/après, bilans hebdomadaire et mensuel |
 | Coach (`/app/coach`) | Coach IA fondé sur les données réelles ; repli automatique sur l'analyse du moteur |
 | Objectifs (`/app/goals`) | Objectifs du jour, défis de la semaine, badges, niveaux, série avec joker, propositions d'allègement |

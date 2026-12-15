@@ -48,6 +48,8 @@ describe("analyseur de demandes (sans IA)", () => {
     expect(r.res.questionnaire.injuries).toContain("shoulder");
   });
   it.each([
+    "Les jambes c'est mon point fort, mes points faibles : dos et pecs",
+    "Je préfère pecs-biceps / dos-triceps / jambes / épaules avec abdos à chaque séance",
     "Mes jours de salle changent chaque semaine",
     "Je peux y aller lundi, mercredi et samedi",
     "Je préfère les machines",
@@ -55,7 +57,9 @@ describe("analyseur de demandes (sans IA)", () => {
     "Séances de 45 min",
     "J'ai tout le temps faim",
   ])("suggestion comprise : %s", (text) => {
-    expect(parseCommand(text, ctx).understood).toBe(true);
+    const p = parseCommand(text, ctx);
+    expect(p.understood).toBe(true);
+    expect(p.actions.some((a) => a.type === "add_note" || a.type === "exclude_exercises" && /pec|dos/.test(text))).toBe(false);
   });
   it("passage en salle puis préférence machines dans la même phrase", () => {
     const home = makeQ({ location: "home_equipment" });

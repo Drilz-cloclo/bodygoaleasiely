@@ -85,6 +85,9 @@ export function buildCoachContext(data: UserData, foods: Map<string, Food>, exer
       mainObstacle: q.obstacle,
       scheduleMode: plan.training.scheduleMode ?? "fixed",
       equipmentPref: q.equipmentPref ?? "mixed",
+      priorityMuscles: q.priorityMuscles ?? [],
+      maintainMuscles: q.maintainMuscles ?? [],
+      absEverySession: Boolean(q.absEverySession),
       notes: q.extraNotes ?? "",
     },
     facts: {

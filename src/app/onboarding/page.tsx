@@ -543,6 +543,9 @@ function toQuestionnaire(d: Draft): Questionnaire {
   if (q.sex === "male") delete q.hipCm;
   if (q.structure !== "structured" || q.trainingDays?.length !== q.daysPerWeek) delete q.trainingDays;
   if (q.location !== "gym") delete q.equipmentPref;
+  if (!q.priorityMuscles?.length) delete q.priorityMuscles;
+  q.maintainMuscles = q.maintainMuscles?.filter((g) => !(q.priorityMuscles ?? []).includes(g));
+  if (!q.maintainMuscles?.length) delete q.maintainMuscles;
   q.extraNotes = d.extraNotes?.trim() || undefined;
   if (!q.extraNotes) delete q.extraNotes;
   return q;

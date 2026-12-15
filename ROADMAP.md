@@ -24,6 +24,15 @@
 - Fenêtre « Ajuster » : demandes en langage naturel appliquées instantanément (IA ou analyseur local), annulables
 - Champ libre « Autre chose à savoir ? » transmis à l'IA
 
+## Livré (version 1.2)
+
+- Organisation du programme au choix (Full Body, Haut/Bas, PPL, Haut/Bas + PPL, Arnold, Pecs-Biceps / Dos-Triceps / Jambes /
+  Épaules, un muscle par jour), avec recommandation et explication des compromis
+- Points faibles (plus de volume et de fréquence) et points forts (volume d'entretien, séance en double remplacée)
+- Abdos à chaque séance ; durée de séance respectée en réduisant d'abord ce qui n'est pas prioritaire
+- L'ajustement comprend ces demandes (« les jambes c'est mon point fort », « moi j'aime pecs-biceps / dos-triceps… ») et affiche
+  la nouvelle semaine avec la durée de chaque séance
+
 ## Avant une mise en production commerciale
 
 - [ ] Compléter les mentions légales (éditeur, hébergeur, médiateur) et faire relire CGU et politique de confidentialité par un juriste

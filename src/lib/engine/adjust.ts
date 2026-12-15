@@ -1,5 +1,5 @@
-import type { Allergen, Diet, EquipmentPref, Exercise, Food, Goal, InjuryArea, Questionnaire, TrainingLocation, TrainingProgram } from "@/lib/types";
-import { WEEK_LAYOUT, normalizeDays } from "./training";
+import type { Allergen, Diet, EquipmentPref, Exercise, Food, Goal, InjuryArea, MuscleGroup, Questionnaire, TrainingLocation, TrainingProgram } from "@/lib/types";
+import { MUSCLE_GROUPS, SPLIT_CATALOG, WEEK_LAYOUT, groupList, normalizeDays } from "./training";
 
 // Ajustements instantanés : le modèle de langage (ou l'analyseur à règles, sans clé d'API)
 // propose des actions ; elles sont validées ici puis appliquées par le moteur, qui garde
@@ -28,6 +28,11 @@ export const ACTION_TYPES = [
   "add_injuries",
   "remove_injuries",
   "set_goal",
+  "set_split",
+  "add_priority_muscles",
+  "add_maintain_muscles",
+  "clear_muscle_priorities",
+  "set_abs_every_session",
   "add_note",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
@@ -35,13 +40,13 @@ export type ActionType = (typeof ACTION_TYPES)[number];
 /** Action « à plat » (même forme que l'outil du modèle de langage). */
 export interface AdjustAction {
   type: ActionType;
-  /** Texte : mode, préférence, lieu, régime, objectif, note. */
+  /** Texte : mode, préférence, lieu, régime, objectif, organisation (split), note. */
   text?: string | null;
-  /** Nombre : séances, minutes, repas, calories, pas, delta de calories. */
+  /** Nombre : séances, minutes, repas, calories, pas, delta de calories, 1/0 (abdos à chaque séance). */
   number?: number | null;
   /** Jours (0 = lundi … 6 = dimanche). */
   days?: number[] | null;
-  /** Identifiants : exercices, aliments, allergènes, zones douloureuses. */
+  /** Identifiants : exercices, aliments, allergènes, zones douloureuses, groupes musculaires. */
   ids?: string[] | null;
 }
 
@@ -274,6 +279,54 @@ export function applyAdjustments(q0: Questionnaire, actions: AdjustAction[], ctx
         q = { ...q, goal: g };
         break;
       }
+      case "set_split": {
+        const id = (a.text ?? "").trim();
+        if (id === "auto") {
+          if (q.splitPref) changes.push("Organisation : retour à la recommandation du moteur.");
+          q = { ...q, splitPref: undefined };
+          break;
+        }
+        const c = SPLIT_CATALOG.find((x) => x.id === id);
+        if (!c) break;
+        let note = "";
+        if (q.daysPerWeek < c.minDays || q.daysPerWeek > c.maxDays) {
+          const n = clampInt(q.daysPerWeek, c.minDays, c.maxDays) as Questionnaire["daysPerWeek"];
+          const days = q.structure === "structured" ? redistributeDays(currentDays(), [], n) : undefined;
+          q = { ...q, daysPerWeek: n, trainingDays: days };
+          note = ` Ce découpage demande ${n} séances par semaine${days ? ` (${dayList(days)})` : ""}.`;
+        }
+        if (q.splitPref !== c.id || note) changes.push(`Organisation : ${c.name}.${note}`);
+        q = { ...q, splitPref: c.id };
+        break;
+      }
+      case "add_priority_muscles":
+      case "add_maintain_muscles": {
+        const ids = (a.ids ?? []).filter((x): x is MuscleGroup => MUSCLE_GROUPS.includes(x as MuscleGroup));
+        if (!ids.length) break;
+        const prio = new Set(q.priorityMuscles ?? []);
+        const maint = new Set(q.maintainMuscles ?? []);
+        for (const g of ids) {
+          if (a.type === "add_priority_muscles") (prio.add(g), maint.delete(g));
+          else (maint.add(g), prio.delete(g));
+        }
+        q = { ...q, priorityMuscles: [...prio], maintainMuscles: [...maint] };
+        changes.push(
+          a.type === "add_priority_muscles"
+            ? `Points faibles prioritaires : ${groupList(ids)} (plus de séries, plus de fréquence).`
+            : `Point(s) fort(s) en entretien : ${groupList(ids)} (moins de volume, une séance par semaine suffit).`,
+        );
+        break;
+      }
+      case "clear_muscle_priorities":
+        if (q.priorityMuscles?.length || q.maintainMuscles?.length) changes.push("Priorités musculaires retirées : volume équilibré sur tout le corps.");
+        q = { ...q, priorityMuscles: [], maintainMuscles: [] };
+        break;
+      case "set_abs_every_session": {
+        const on = a.number !== 0;
+        if (Boolean(q.absEverySession) !== on) changes.push(on ? "Abdos / gainage ajoutés à la fin de chaque séance." : "Abdos à chaque séance retirés (le gainage reste dans certaines séances).");
+        q = { ...q, absEverySession: on };
+        break;
+      }
       case "add_note": {
         const t = (a.text ?? "").trim();
         if (!t) break;
@@ -339,6 +392,98 @@ const ALLERGEN_WORDS: [RegExp, Allergen][] = [
   [/soja/, "soy"],
 ];
 
+/* ---------------------- Organisation et priorités musculaires ---------------------- */
+
+const SPLIT_PATTERNS: [RegExp, string][] = [
+  [/pecs?\W+(et\W+)?biceps?\W+(\w+\W+){0,3}dos\W+(et\W+)?triceps?|dos\W+(et\W+)?triceps?\W+(\w+\W+){0,3}pecs?\W+(et\W+)?biceps?/g, "chest_bi_back_tri"],
+  [/(upper ?\/? ?lower|haut ?\/? ?bas)\W+(\w+\W+){0,2}(ppl|push)/g, "ulppl"],
+  [/\b(ppl|push ?\/? ?pull ?\/? ?legs?)\b/g, "ppl"],
+  [/\b(upper ?\/? ?lower|haut ?\/? ?bas|haut du corps ?\/? ?bas du corps|half ?body)\b/g, "upper_lower"],
+  [/\b(full ?body|corps entier|fullbody)\b/g, "full_body"],
+  [/\barnold\b/g, "arnold"],
+  [/(bro ?split|un muscle par (jour|seance)|1 muscle par (jour|seance)|split classique)/g, "bro_split"],
+];
+const PREFERENCE_CUE = /(j'aime|j'adore|je prefere|je veux|je voudrais|j'aimerais|moi|mets?(-| )moi|passe(-| )?moi|fais(-| )moi|plutot|je fais|je suis en)[^.!?]{0,25}$/;
+
+/** Découpage demandé (« je préfère le PPL », « moi j'aime pecs-biceps / dos-triceps… »). */
+export function detectSplit(t: string): string | null {
+  if (/(split|organisation|programme) (recommande|par defaut|automatique)/.test(t)) return "auto";
+  const hits: { id: string; index: number; cue: boolean }[] = [];
+  const taken: [number, number][] = [];
+  for (const [re, id] of SPLIT_PATTERNS) {
+    for (const m of t.matchAll(re)) {
+      const start = m.index ?? 0;
+      const end = start + m[0].length;
+      if (taken.some(([a, b]) => start < b && end > a)) continue;
+      taken.push([start, end]);
+      hits.push({ id, index: start, cue: PREFERENCE_CUE.test(t.slice(Math.max(0, start - 40), start)) });
+    }
+  }
+  if (!hits.length) return null;
+  const cued = hits.filter((h) => h.cue);
+  if (cued.length) return cued[cued.length - 1].id;
+  // Plusieurs noms cités sans préférence claire (« genre PPL, upper lower… ») : on ne change rien.
+  return new Set(hits.map((h) => h.id)).size === 1 ? hits[0].id : null;
+}
+
+const GROUP_WORDS: [RegExp, MuscleGroup][] = [
+  [/\b(pecs?|pectoraux|poitrine)\b/g, "chest"],
+  [/\b(dos|dorsaux|lats?)\b/g, "back"],
+  [/\b(epaules?|deltoides?|delts?)\b/g, "shoulders"],
+  [/\b(bras|biceps|triceps)\b/g, "arms"],
+  [/\b(jambes?|cuisses?|quadri\w*|ischio\w*|mollets?|legs?)\b/g, "legs"],
+  [/\b(fessiers?|fesses?|glutes?)\b/g, "glutes"],
+  [/\b(abdos?|abdominaux|sangle abdominale)\b/g, "abs"],
+];
+// Indices : faible = à prioriser, fort = à entretenir. « before » : le muscle peut être cité avant (« les jambes, c'est mon point fort »).
+const CUES: { re: RegExp; kind: "weak" | "strong"; before: boolean }[] = [
+  { re: /points? faibles?|en retard|a la traine|(mon|mes) retard/g, kind: "weak", before: true },
+  { re: /prioris\w*|priorite (aux?|sur)|insist\w* sur|developp\w*|ameliorer|faire progresser|remplac\w* (par|avec)|mets? plus de|plus de (volume|seances?|travail|series) (pour|sur|de|du|des|en)?|je veux plus de|rajoute\w* (des seances? |du |de la )?/g, kind: "weak", before: false },
+  { re: /points? forts?|deja (tres |bien |assez )?(developpes?|muscles?|gros(ses)?)|en avance/g, kind: "strong", before: true },
+  { re: /(deux|2) seances? (de |d')?|(trop|moins) (de |d')(seances? (de |d')?|volume (pour |sur |de |en )?|series (pour |sur |de |en )?)?|pas besoin de (travailler )?(autant )?(de |les )?/g, kind: "strong", before: false },
+];
+
+/** Points faibles / forts cités près d'un indice (« mon point fort », « mes points faibles (dos / pec) »). */
+export function detectPriorities(t: string): { priority: MuscleGroup[]; maintain: MuscleGroup[] } {
+  const mentions: { g: MuscleGroup; start: number; end: number }[] = [];
+  for (const [re, g] of GROUP_WORDS) {
+    for (const m of t.matchAll(re)) {
+      const start = m.index ?? 0;
+      if (g === "back" && /(bas du|mal au|mal du|douleur au|du) $/.test(t.slice(Math.max(0, start - 8), start))) continue;
+      mentions.push({ g, start, end: start + m[0].length });
+    }
+  }
+  mentions.sort((a, b) => a.start - b.start);
+  const cues: { kind: "weak" | "strong"; before: boolean; start: number; end: number }[] = [];
+  for (const c of CUES) for (const m of t.matchAll(c.re)) cues.push({ kind: c.kind, before: c.before, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
+  cues.sort((a, b) => a.start - b.start);
+  const priority = new Set<MuscleGroup>();
+  const maintain = new Set<MuscleGroup>();
+  const chain = (list: typeof mentions) => {
+    // Garde les mentions qui se suivent (« dos / pec », « dos et pecs », « dos, pecs »).
+    const out = list.slice(0, 1);
+    for (let i = 1; i < list.length; i++) {
+      const gap = t.slice(list[i - 1].end, list[i].start);
+      if (!/^([\s/,+&()-]|\b(et|ou|les|le|la|l'|des|du|mes|mon|ma|aussi|puis)\b)*$/.test(gap)) break;
+      out.push(list[i]);
+    }
+    return out;
+  };
+  for (const c of cues) {
+    const nextCue = cues.find((x) => x.start >= c.end);
+    const after = mentions.filter((m) => m.start >= c.end && m.start - c.end <= 30 && (!nextCue || m.start < nextCue.start) && !/[.!?]/.test(t.slice(c.end, m.start)));
+    let picked = chain(after);
+    if (!picked.length && c.before) {
+      const prevCue = [...cues].reverse().find((x) => x.end <= c.start);
+      const before = mentions.filter((m) => m.end <= c.start && c.start - m.end <= 60 && (!prevCue || m.start >= prevCue.end || prevCue.kind === c.kind) && !/[.!?]/.test(t.slice(m.end, c.start)));
+      picked = chain(before.reverse()).reverse();
+    }
+    for (const m of picked) (c.kind === "weak" ? priority : maintain).add(m.g);
+  }
+  for (const g of priority) maintain.delete(g);
+  return { priority: [...priority], maintain: [...maintain] };
+}
+
 export interface ParseResult {
   actions: AdjustAction[];
   understood: boolean;
@@ -368,7 +513,7 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
   }
 
   // --- Volume
-  const sessions = t.match(/(\d)\s*(seances?|fois|entrainements?|jours?)\s*(par|\/|a la|chaque)\s*semaine/) ?? t.match(/(\d)\s*seances?\b/);
+  const sessions = t.match(/(\d)\s*(seances?|fois|entrainements?|jours?)\s*(par|\/|a la|chaque)\s*semaine/) ?? t.match(/(\d)\s*seances?\b(?!\s*(de |d')?(jambes?|pecs?|pectoraux|dos|bras|epaules?|abdos?|fessiers?|haut|bas|legs?|push|pull|full|cardio))/);
   if (sessions && !actions.some((a) => a.type === "set_training_days")) actions.push({ type: "set_sessions_per_week", number: Number(sessions[1]) });
   const hm = t.match(/\b(1|une) ?h(eure)?s? ?(et demi(e)?|30)\b/);
   const min = t.match(/(\d{2,3})\s*(min|minutes|mn)\b/);
@@ -416,6 +561,18 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
   const steps = t.match(/(\d{1,2})[ .]?(\d{3})\s*pas\b/) ?? t.match(/(\d{1,2})\s*k\s*pas\b/);
   if (steps) actions.push({ type: "set_steps", number: steps[2] ? Number(steps[1] + steps[2]) : Number(steps[1]) * 1000 });
 
+  // --- Organisation (split), points faibles / forts, abdos
+  const split = detectSplit(t);
+  if (split) actions.push({ type: "set_split", text: split });
+  const pr = detectPriorities(t);
+  if (pr.priority.length) actions.push({ type: "add_priority_muscles", ids: pr.priority });
+  if (pr.maintain.length) actions.push({ type: "add_maintain_muscles", ids: pr.maintain });
+  if (/(plus de|sans|retire\w*|enleve\w*|pas d'?) ?(les )?abdos (a|en fin de) chaque seance/.test(t)) actions.push({ type: "set_abs_every_session", number: 0 });
+  else if (/(abdos?|abdominaux|gainage)\W+(\w+\W+){0,2}(a|en fin de|apres|pendant) (chaque|toutes? les?) (seances?|entrainements?)|(abdos?|abdominaux) tous les jours|chaque seance (avec|\+) (des )?abdos/.test(t))
+    actions.push({ type: "set_abs_every_session", number: 1 });
+  if (/(equilibre|pas de|plus de|sans) (point faible|priorit)|(retire|enleve)\w* (les |mes )?priorit/.test(t)) actions.push({ type: "clear_muscle_priorities" });
+  const trainingVocab = /\b(pecs?|pectoraux|dos|biceps|triceps|jambes?|epaules?|abdos?|bras|fessiers?|split|ppl|upper|lower|full ?body|seances?)\b/;
+
   // --- Exercices et aliments refusés / remis (analyse par proposition : « je n'aime pas X et Y, mais j'aime Z »)
   const negVerb = /^(?:je n'aime pas|j'aime pas|j'aime vraiment pas|je deteste|deteste|enleve|retire|supprime|remplace|plus de|pas de|sans|je ne veux (?:pas|plus)|je veux (?:pas|plus)|je (?:ne )?supporte pas|marre d[eu']s?|evite)\s+/;
   const posVerb = /^(?:remets?|rajoute|ajoute|j'aime bien|j'adore|je veux bien|tu peux remettre)\s+/;
@@ -437,6 +594,9 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
     }
     const phrase = clause.replace(/^(?:les |le |la |l'|du |de la |des |d')/, "").trim();
     if (!phrase || /^(machines?|calories?|temps|seances?|jours?|repas|salle)\b/.test(phrase)) continue;
+    // « j'aime bien faire pecs-biceps… » décrit une organisation, pas un exercice.
+    if ((split || pr.priority.length || pr.maintain.length) && trainingVocab.test(phrase) && !matchByName(phrase, ctx.exercises).length) continue;
+    if (/^faire\b/.test(phrase) && trainingVocab.test(phrase)) continue;
     const exs = matchByName(phrase, ctx.exercises);
     const exIds = (exs.some((e) => inProgram.has(e.id)) ? exs.filter((e) => inProgram.has(e.id)) : exs.slice(0, 3)).map((e) => e.id);
     const foods = matchByName(phrase, ctx.foods).map((f) => f.id);
@@ -477,7 +637,12 @@ export function adjustContextSummary(q: Questionnaire, program: TrainingProgram 
     mealsPerDay: q.mealsPerDay,
     caloriesPerDay: calories,
     stepsTarget,
+    split: { current: program?.splitFamily ?? program?.splitId ?? null, preference: q.splitPref ?? null },
+    priorityMuscles: q.priorityMuscles ?? [],
+    maintainMuscles: q.maintainMuscles ?? [],
+    absEverySession: Boolean(q.absEverySession),
     notes: q.extraNotes ?? "",
-    program: program?.days.map((d) => ({ id: d.id, name: d.name, exercises: d.exercises.map((x) => x.exerciseId) })) ?? [],
+    program: program?.days.map((d) => ({ id: d.id, name: d.name, minutes: d.estimatedMinutes, exercises: d.exercises.map((x) => x.exerciseId) })) ?? [],
+    rotation: program?.rotation ?? [],
   };
 }

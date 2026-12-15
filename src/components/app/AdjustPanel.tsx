@@ -25,6 +25,8 @@ interface Msg {
 }
 
 const SUGGESTIONS = [
+  "Les jambes c'est mon point fort, mes points faibles : dos et pecs",
+  "Je préfère pecs-biceps / dos-triceps / jambes / épaules avec abdos à chaque séance",
   "Mes jours de salle changent chaque semaine",
   "Je peux y aller lundi, mercredi et samedi",
   "Je préfère les machines",
@@ -32,6 +34,19 @@ const SUGGESTIONS = [
   "Séances de 45 min",
   "J'ai tout le temps faim",
 ];
+
+const TRAINING_ACTIONS = new Set<AdjustAction["type"]>([
+  "set_split",
+  "add_priority_muscles",
+  "add_maintain_muscles",
+  "clear_muscle_priorities",
+  "set_abs_every_session",
+  "set_sessions_per_week",
+  "set_session_minutes",
+  "set_training_days",
+  "set_equipment_pref",
+  "set_location",
+]);
 
 const BUILTIN_EX = new Set(EXERCISES.map((e) => e.id));
 const BUILTIN_FOOD = new Set(FOODS.map((f) => f.id));
@@ -139,6 +154,13 @@ export function AdjustPanel() {
         const before = plan.training.splitName;
         const next = await app.updateQuestionnaire(result.questionnaire, { calories: result.calories, stepsTarget: result.stepsTarget });
         if (next.training.splitName !== before) result.changes.push(`Nouvelle organisation : ${next.training.splitName}.`);
+        if (actions.some((a) => TRAINING_ACTIONS.has(a.type))) {
+          const t = next.training;
+          for (const r of t.rationale) if (/est remplacée par une séance|organisation recommandée utilisée/.test(r)) result.changes.push(r);
+          const byId = new Map(t.days.map((d) => [d.id, d]));
+          const week = (t.rotation ?? t.days.map((d) => d.id)).map((id) => byId.get(id)).filter((d): d is NonNullable<typeof d> => Boolean(d));
+          if (week.length) result.changes.push(`Ta semaine : ${week.map((d) => `${d.name} (~${d.estimatedMinutes} min)`).join(" → ")}.`);
+        }
         if (result.calories !== undefined && result.calories !== null && next.nutrition.calories !== result.calories)
           result.changes.push(`Calories ajustées à ${next.nutrition.calories} kcal pour rester dans les limites de sécurité.`);
         const id = uid();

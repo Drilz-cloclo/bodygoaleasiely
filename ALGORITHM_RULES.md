@@ -98,6 +98,26 @@ L'application ne pose aucun diagnostic et oriente vers un professionnel de sant�
 - **Split** selon les jours disponibles : 2-3 jours full body ; 4 jours haut/bas (variante force) ; 5 jours haut/bas + full body
   (débutant) ou haut/bas + push/pull/legs ; 6 jours haut/bas ×3 (débutant), Arnold split (avancé, objectif esthétique) ou PPL ×2 ;
   endurance : hybride force + cardio zone 2 et intervalles.
+- **Organisation au choix** (`SPLIT_CATALOG`, carte « Organisation du programme ») : plusieurs découpages mènent au même objectif.
+  | Organisation | Séances | Fréquence par muscle | Inspiration |
+  |---|---|---|---|
+  | Full Body | 2-4 | 2-3×/sem. | programmes full body 3 jours |
+  | Haut / Bas | 2-6 | 2×/sem. | haut/bas force + hypertrophie (type PHUL) |
+  | Push / Pull / Legs | 3-6 | 1× (3 j) à 2× (6 j) | PPL classique |
+  | Haut / Bas + PPL | 5 | ~2×/sem. | hybride 5 jours (type PHAT simplifié) |
+  | Arnold split | 3-6 | 1-2×/sem. | pecs & dos / épaules & bras / jambes |
+  | Pecs-Biceps / Dos-Triceps / Jambes / Épaules | 4-6 | 1×/sem. + répétition des points faibles | split 4 jours de salle |
+  | Un muscle par jour | 5-6 | 1×/sem., gros volume par séance | « bro split » |
+  Le choix est respecté s'il est compatible avec le nombre de séances ; sinon la recommandation est utilisée (et expliquée), ou
+  l'ajustement modifie le nombre de séances. Au-delà du cycle de base, les séances répétées sont celles des **points faibles**.
+  La recommandation automatique reste celle décrite ci-dessus (2×/semaine par muscle privilégié, Schoenfeld 2016).
+- **Points faibles** (`priorityMuscles`) : +1 série sur les exercices secondaires et d'isolation du groupe, un exercice
+  supplémentaire dans les séances mixtes qui le travaillent (haut du corps, full body…), volume visé en **haut** de fourchette,
+  et protection lors de l'ajustement au temps (réduits en dernier).
+- **Points forts** (`maintainMuscles`) : mouvements principaux conservés, compléments retirés, −1 série (minimum 2) — volume
+  d'entretien (≈ 1/3 du volume habituel suffit à maintenir, Bickel 2011). Si le point fort a **2 séances dédiées ou plus**, la
+  dernière est remplacée par une séance « points faibles » (ex. 2e séance jambes → « Dos & Pectoraux »).
+- **Abdos à chaque séance** (`absEverySession`) : un exercice de gainage / abdos (2 séries) ajouté en fin de séance s'il n'y en a pas.
 - **Choix des exercices** : matériel disponible (salle, maison équipée, poids du corps), blessures (contre-indications exclues),
   difficulté adaptée au niveau, variété dans la semaine, mouvements de repli si aucun exercice ne convient.
 - **Séries, répétitions, repos** : hypertrophie / perte de graisse : principal 6-10 (8-12 débutant), 150 s ; secondaire 8-12, 120 s ;
@@ -105,8 +125,10 @@ L'application ne pose aucun diagnostic et oriente vers un professionnel de sant�
   Séries : 3-4 (2-3 débutant). RIR de départ selon le niveau.
 - **Volume hebdomadaire** visé par muscle : 8-12 séries (débutant), 10-16 (intermédiaire), 12-20 (avancé) (Schoenfeld 2017),
   × facteur de récupération : sommeil < 6 h (× 0,85), âge > 55 ans (× 0,9), déficit (× 0,95), travail physique (× 0,95).
-- **Durée** : la séance respecte le temps disponible (échauffement + 45 s par série + repos) : on retire d'abord des séries
-  d'isolation, puis un exercice d'isolation, puis on raccourcit les repos (jamais sous 60 s).
+- **Durée** : la séance respecte le temps disponible (échauffement + 45 s par série + repos), dans cet ordre : séries d'isolation
+  (hors points faibles), séries ajoutées au-delà de la base, exercices d'isolation (minimum 4 exercices), séries secondaires,
+  exercices restants (minimum 3), séries principales, puis repos raccourcis (jamais sous 60 s).
+- **En salle**, les variantes à l'élastique ou au poids du corps (hors gainage, tractions, dips) ne sont choisies qu'en dépannage.
 - **Remplacement** : alternatives de même mouvement compatibles avec le matériel et les blessures.
 - **Parc de machines** : la base couvre le matériel courant des grandes salles (tirage vertical machine et poulie, tirage horizontal
   machine et poulie, rowing T-bar, tractions et dips assistés, développé couché et incliné guidés (Smith), presses convergentes,
@@ -189,7 +211,11 @@ Plutôt que des repas imposés, un nombre de **portions par groupe** et une gran
 - La fenêtre « Ajuster » (toutes les pages de l'espace connecté) accepte une demande en français. Avec une clé d'API (forfaits
   Premium et Elite), le modèle de langage la traduit en **actions structurées** (outil `apply_adjustments`, schéma strict). Sans clé,
   un **analyseur à règles** reconnaît les demandes courantes (jours, planning flexible, nombre et durée des séances, machines,
-  salle ou maison, exercices et aliments refusés, régime, allergies, repas, calories, faim, pas, douleurs).
+  salle ou maison, exercices et aliments refusés, régime, allergies, repas, calories, faim, pas, douleurs, organisation des séances,
+  points faibles / forts, abdos à chaque séance). Les points faibles et forts sont repérés par proximité d'indices (« point fort »,
+  « en retard », « remplacer par », « deux séances de… ») ; des noms de splits cités comme simples exemples ne changent rien, seule
+  une préférence exprimée (« moi j'aime… », « je préfère… ») est appliquée. Après l'ajustement, la fenêtre affiche la nouvelle
+  semaine et la durée estimée de chaque séance.
 - Les actions sont **validées par le moteur** (identifiants connus, valeurs bornées : 2-6 séances, 30/45/60/90 min, 2-5 repas,
   ±300 kcal par demande) puis le plan est régénéré par `rebuildPlan`, qui conserve la date du cycle, les remplacements d'exercices
   encore compatibles et l'objectif de pas, et applique `calorieBounds`. Le modèle ne calcule jamais lui-même calories ou programme.
