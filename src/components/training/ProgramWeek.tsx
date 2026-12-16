@@ -1,12 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Clock, Repeat } from "lucide-react";
-import { Badge, Button } from "@/components/ui";
+import { Clock, Loader2, Plus, Repeat, X } from "lucide-react";
+import { Badge, Button, useToast } from "@/components/ui";
 import { useApp } from "@/components/providers/AppProvider";
 import { DAY_SHORT } from "@/lib/labels";
 import type { PrescribedExercise, TrainingProgram } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AddExerciseDialog } from "./AddExerciseDialog";
 import { SwapDialog } from "./SwapDialog";
 
 const ROLE_LABEL = { main: "Principal", secondary: "Secondaire", accessory: "Accessoire" } as const;
@@ -62,9 +63,28 @@ export function WeekStrip({ program, todayIndex, nextIndex, doneThisWeek }: { pr
 }
 
 export function ProgramDays({ program, editable = false }: { program: TrainingProgram; editable?: boolean }) {
-  const { content } = useApp();
+  const { content, data, updateQuestionnaire } = useApp();
+  const toast = useToast();
   const byId = useMemo(() => new Map(content.exercises.map((e) => [e.id, e])), [content.exercises]);
   const [swap, setSwap] = useState<{ dayId: string; slot: PrescribedExercise } | null>(null);
+  const [addTo, setAddTo] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const addDay = program.days.find((d) => d.id === addTo) ?? null;
+
+  async function removeAdded(dayId: string, exerciseId: string) {
+    const q = data.questionnaire;
+    if (!q) return;
+    setRemoving(exerciseId);
+    try {
+      const rest = (q.addedExercises ?? []).filter((x) => !(x.exerciseId === exerciseId && (x.day === dayId || !program.days.some((d) => d.id === x.day))));
+      await updateQuestionnaire({ ...q, addedExercises: rest });
+      toast(`${byId.get(exerciseId)?.name ?? "Exercice"} retiré : la séance retrouve son volume d'origine.`);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Impossible de retirer l'exercice.", "error");
+    } finally {
+      setRemoving(null);
+    }
+  }
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {program.days.map((d) => (
@@ -84,13 +104,21 @@ export function ProgramDays({ program, editable = false }: { program: TrainingPr
               return (
                 <li key={p.slotId} className="flex items-center gap-3 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{e?.name ?? p.exerciseId}</p>
+                    <p className="flex items-center gap-1.5 text-sm font-medium">
+                      <span className="truncate">{e?.name ?? p.exerciseId}</span>
+                      {p.added && <Badge tone="accent" className="shrink-0">Ajouté</Badge>}
+                    </p>
                     <p className="text-[11px] text-muted">
                       {p.sets} × {p.repRange[0] === p.repRange[1] ? p.repRange[0] : `${p.repRange[0]}–${p.repRange[1]}`}
                       {e?.loadType === "time" ? " s" : ""} · RIR {p.rir} · repos {restLabel(p.restSec)} · <span className="text-subtle">{ROLE_LABEL[p.role]}</span>
                     </p>
                   </div>
-                  {editable && (
+                  {editable && p.added && (
+                    <Button variant="ghost" size="icon" disabled={!!removing} aria-label={`Retirer ${e?.name ?? "l'exercice"}`} onClick={() => removeAdded(d.id, p.exerciseId)}>
+                      {removing === p.exerciseId ? <Loader2 className="animate-spin" /> : <X />}
+                    </Button>
+                  )}
+                  {editable && !p.added && (
                     <Button variant="ghost" size="icon" aria-label={`Remplacer ${e?.name ?? "l'exercice"}`} onClick={() => setSwap({ dayId: d.id, slot: p })}>
                       <Repeat />
                     </Button>
@@ -100,9 +128,15 @@ export function ProgramDays({ program, editable = false }: { program: TrainingPr
             })}
           </ul>
           {d.conditioning && <p className="mt-2 rounded-lg bg-surface-3 px-3 py-2 text-[11px] text-muted">{d.conditioning}</p>}
+          {editable && !d.id.startsWith("COND_") && (
+            <Button variant="secondary" size="sm" className="mt-3 w-full" onClick={() => setAddTo(d.id)} aria-label={`Ajouter un exercice à ${d.name}`}>
+              <Plus /> Ajouter un exercice
+            </Button>
+          )}
         </div>
       ))}
       {editable && <SwapDialog dayId={swap?.dayId ?? ""} slot={swap?.slot ?? null} onClose={() => setSwap(null)} />}
+      {editable && <AddExerciseDialog day={addDay} onClose={() => setAddTo(null)} />}
     </div>
   );
 }

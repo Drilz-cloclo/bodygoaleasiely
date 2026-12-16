@@ -46,6 +46,8 @@ const TRAINING_ACTIONS = new Set<AdjustAction["type"]>([
   "set_training_days",
   "set_equipment_pref",
   "set_location",
+  "add_exercises",
+  "remove_added_exercises",
 ]);
 
 const BUILTIN_EX = new Set(EXERCISES.map((e) => e.id));

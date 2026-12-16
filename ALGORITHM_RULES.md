@@ -138,6 +138,15 @@ L'application ne pose aucun diagnostic et oriente vers un professionnel de sant�
   exercices principaux), « poids libres » (+3 barres, haltères, kettlebells ; −2 machines), « mélange » (neutre).
 - **Exercices exclus** à la demande : jamais sélectionnés ; le créneau est rempli par la meilleure alternative compatible.
 
+### Exercices ajoutés à la main (`addedExercises`)
+
+- Stockés dans le questionnaire (`{ day, exerciseId }`) : ils survivent à chaque régénération du plan.
+- Ignorés (et signalés) si le matériel manque, si une douleur les contre-indique ou s'ils sont exclus. Si la séance n'existe plus (changement d'organisation), ils sont déplacés vers la séance qui travaille le même mouvement, puis le même groupe musculaire.
+- Polyarticulaire → secondaire, placé après les principaux ; isolation → accessoire, placé avant le gainage. Les compléments qui travaillent le même muscle perdent une série.
+- Ils ne sont jamais retirés pour tenir dans le temps. Pour faire de la place : d'abord les séries d'accessoires, puis les principaux passent de 4 à 3 séries, puis on retire un secondaire **dont le groupe musculaire reste travaillé dans la séance** (jamais le seul exercice du dos, par exemple). Ils perdent des séries en tout dernier.
+- Volume hebdomadaire : si un muscle dépasse la borne haute de la cible de plus de 2 séries, les autres exercices de ce muscle sont allégés.
+- Ajout et retrait aussi possibles par l'ajustement instantané (« rajoute du curl pupitre à la séance pecs », « enlève le curl pupitre »).
+
 ### Planification (`schedule.ts`)
 
 - **Jours fixes** : les séances sont placées sur les jours choisis (0 = lundi … 6 = dimanche) si leur nombre correspond au nombre de

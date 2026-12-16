@@ -1,5 +1,5 @@
 import type { Allergen, Diet, EquipmentPref, Exercise, Food, Goal, InjuryArea, MuscleGroup, Questionnaire, TrainingLocation, TrainingProgram } from "@/lib/types";
-import { MUSCLE_GROUPS, SPLIT_CATALOG, WEEK_LAYOUT, groupList, normalizeDays } from "./training";
+import { MUSCLE_GROUPS, SPLIT_CATALOG, WEEK_LAYOUT, exerciseGroup, groupList, normalizeDays } from "./training";
 
 // Ajustements instantanés : le modèle de langage (ou l'analyseur à règles, sans clé d'API)
 // propose des actions ; elles sont validées ici puis appliquées par le moteur, qui garde
@@ -15,6 +15,8 @@ export const ACTION_TYPES = [
   "set_location",
   "exclude_exercises",
   "include_exercises",
+  "add_exercises",
+  "remove_added_exercises",
   "dislike_foods",
   "like_foods",
   "set_diet",
@@ -189,9 +191,49 @@ export function applyAdjustments(q0: Questionnaire, actions: AdjustAction[], ctx
         q = { ...q, location: l };
         break;
       }
+      case "add_exercises": {
+        const ids = (a.ids ?? []).filter((id) => exById.has(id));
+        const lifting = ctx.program?.days.filter((d) => !d.conditioning) ?? [];
+        if (!ids.length || !lifting.length) break;
+        const added = [...(q.addedExercises ?? [])];
+        const excluded = new Set(q.excludedExercises ?? []);
+        for (const id of ids.slice(0, 4)) {
+          const ex = exById.get(id)!;
+          const day = lifting.find((d) => d.id === a.text) ?? bestDayFor(ex, lifting, exById);
+          if (day.exercises.some((x) => x.exerciseId === id) && !added.some((x) => x.exerciseId === id && x.day === day.id)) {
+            ignored.push(`${ex.name} est déjà dans la séance « ${day.name} ».`);
+            continue;
+          }
+          excluded.delete(id);
+          if (!added.some((x) => x.exerciseId === id && x.day === day.id)) added.push({ day: day.id, exerciseId: id });
+          changes.push(`${ex.name} ajouté à la séance « ${day.name} » : la séance et le volume de la semaine sont réajustés.`);
+        }
+        q = { ...q, addedExercises: added, excludedExercises: [...excluded] };
+        break;
+      }
+      case "remove_added_exercises": {
+        const ids = new Set((a.ids ?? []).filter((id) => exById.has(id)));
+        const before = q.addedExercises ?? [];
+        const after = before.filter((x) => !ids.has(x.exerciseId) || (a.text && x.day !== a.text));
+        if (after.length === before.length) break;
+        q = { ...q, addedExercises: after };
+        const names = [...new Set(before.filter((x) => !after.includes(x)).map((x) => exById.get(x.exerciseId)!.name))].join(", ");
+        changes.push(`Retiré de ton programme : ${names}. La séance retrouve son volume d'origine.`);
+        break;
+      }
       case "exclude_exercises":
       case "include_exercises": {
-        const ids = (a.ids ?? []).filter((id) => exById.has(id));
+        let ids = (a.ids ?? []).filter((id) => exById.has(id));
+        // Un exercice ajouté à la main qu'on enlève : on retire simplement l'ajout.
+        if (a.type === "exclude_exercises" && q.addedExercises?.length) {
+          const addedIds = new Set(q.addedExercises.map((x) => x.exerciseId));
+          const removed = ids.filter((id) => addedIds.has(id));
+          if (removed.length) {
+            q = { ...q, addedExercises: q.addedExercises.filter((x) => !removed.includes(x.exerciseId)) };
+            changes.push(`Retiré de ton programme : ${removed.map((id) => exById.get(id)!.name).join(", ")}.`);
+            ids = ids.filter((id) => !addedIds.has(id));
+          }
+        }
         if (!ids.length) break;
         const set = new Set(q.excludedExercises ?? []);
         ids.forEach((id) => (a.type === "exclude_exercises" ? set.add(id) : set.delete(id)));
@@ -337,6 +379,47 @@ export function applyAdjustments(q0: Questionnaire, actions: AdjustAction[], ctx
     }
   }
   return { questionnaire: q, calories, stepsTarget, changes, ignored };
+}
+
+/** Séance la plus adaptée à un exercice : celle qui travaille déjà le plus son groupe musculaire. */
+function bestDayFor(ex: Exercise, days: TrainingProgram["days"], exById: Map<string, Exercise>) {
+  const g = exerciseGroup(ex);
+  const score = (d: TrainingProgram["days"][number]) =>
+    d.exercises.filter((p) => {
+      const other = exById.get(p.exerciseId);
+      return other && g !== undefined && exerciseGroup(other) === g;
+    }).length;
+  return [...days].sort((x, y) => score(y) - score(x) || x.exercises.length - y.exercises.length)[0];
+}
+
+/** Séance visée dans une phrase : « à la séance pecs », « le jeudi », « dans mon jour dos ». */
+export function detectProgramDay(t: string, program: TrainingProgram | undefined): string | null {
+  if (!program) return null;
+  const lifting = program.days.filter((d) => !d.conditioning);
+  const wd = t.match(/\b(?:le|les|chaque|ce|du|au) (lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)s?\b/);
+  if (wd && program.scheduleMode !== "flexible") {
+    const id = program.weeklySchedule[DAY_NAMES.indexOf(wd[1])];
+    if (id && lifting.some((d) => d.id === id)) return id;
+  }
+  const m = t.match(/\b(?:seance|jour|entrainement|session)s? (?:de |du |des |d')?((?:[a-z&/+-]+ ?){1,4})/);
+  if (!m) return null;
+  const SYN: [RegExp, string][] = [
+    [/\bpecs?\b/g, "pectoraux"],
+    [/\blegs?\b/g, "jambes"],
+    [/\bepaule\b/g, "epaules"],
+    [/\bhaut\b/g, "haut du corps"],
+    [/\bbas\b/g, "bas du corps"],
+  ];
+  let words = m[1];
+  for (const [re, rep] of SYN) words = words.replace(re, rep);
+  const tokens = words.split(/[^a-z]+/).filter((w) => w.length > 2 && !STOP.has(w) && !/^(seance|jour|ajoute|rajoute)$/.test(w));
+  let best: { id: string; score: number } | null = null;
+  for (const d of lifting) {
+    const name = norm(`${d.name} ${d.focus}`);
+    const score = tokens.filter((w) => name.includes(w.replace(/s$/, ""))).length;
+    if (score > 0 && (!best || score > best.score)) best = { id: d.id, score };
+  }
+  return best?.id ?? null;
 }
 
 function appendNote(prev: string | undefined, note: string) {
@@ -575,7 +658,10 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
 
   // --- Exercices et aliments refusés / remis (analyse par proposition : « je n'aime pas X et Y, mais j'aime Z »)
   const negVerb = /^(?:je n'aime pas|j'aime pas|j'aime vraiment pas|je deteste|deteste|enleve|retire|supprime|remplace|plus de|pas de|sans|je ne veux (?:pas|plus)|je veux (?:pas|plus)|je (?:ne )?supporte pas|marre d[eu']s?|evite)\s+/;
-  const posVerb = /^(?:remets?|rajoute|ajoute|j'aime bien|j'adore|je veux bien|tu peux remettre)\s+/;
+  const posVerb = /^(?:remets?|rajoute|ajoute|j'aime bien|j'adore|je veux bien|tu peux remettre|tu peux (?:rajouter|ajouter)|(?:je veux|j'aimerais|je voudrais) (?:rajouter|ajouter|faire))\s+/;
+  const addVerb = /\b(?:rajoute|ajoute|rajouter|ajouter)\b/;
+  const targetDay = detectProgramDay(t, ctx.program);
+  const excludedNow = new Set(q.excludedExercises ?? []);
   const inProgram = new Set(ctx.program?.days.flatMap((d) => d.exercises.map((x) => x.exerciseId)) ?? []);
   let polarity: boolean | null = null;
   for (const raw of t.split(/[,;.!?]|\bet\b|\bmais\b|\bni\b|\bou\b/)) {
@@ -583,6 +669,7 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
     // Cherche un verbe de refus / d'ajout n'importe où dans la proposition
     const neg = clause.match(new RegExp(negVerb.source.slice(1)));
     const pos = clause.match(new RegExp(posVerb.source.slice(1)));
+    const adding = !neg && !!pos && addVerb.test(pos[0]);
     if (neg) {
       polarity = true;
       clause = clause.slice((neg.index ?? 0) + neg[0].length);
@@ -592,7 +679,9 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
     } else if (polarity === null || clause.split(" ").length > 5) {
       continue;
     }
-    const phrase = clause.replace(/^(?:les |le |la |l'|du |de la |des |d')/, "").trim();
+    // « … à la séance pecs », « … le jeudi » : la séance visée n'appartient pas au nom de l'exercice.
+    clause = clause.split(/\s(?:a la|au|a|dans (?:la|ma|mon|le)|pour (?:la|ma|le)|sur (?:la|ma|le)|en|le|les|chaque|ce)\s+(?:seances?|jours?|entrainements?|sessions?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/)[0];
+    const phrase = clause.replace(/^(?:les |le |la |l'|du |de la |des |d'|un |une )/, "").trim();
     if (!phrase || /^(machines?|calories?|temps|seances?|jours?|repas|salle)\b/.test(phrase)) continue;
     // « j'aime bien faire pecs-biceps… » décrit une organisation, pas un exercice.
     if ((split || pr.priority.length || pr.maintain.length) && trainingVocab.test(phrase) && !matchByName(phrase, ctx.exercises).length) continue;
@@ -600,7 +689,13 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
     const exs = matchByName(phrase, ctx.exercises);
     const exIds = (exs.some((e) => inProgram.has(e.id)) ? exs.filter((e) => inProgram.has(e.id)) : exs.slice(0, 3)).map((e) => e.id);
     const foods = matchByName(phrase, ctx.foods).map((f) => f.id);
-    if (exIds.length && (!foods.length || exIds.length <= foods.length)) actions.push({ type: polarity ? "exclude_exercises" : "include_exercises", ids: exIds });
+    if (exIds.length && (!foods.length || exIds.length <= foods.length)) {
+      if (adding && !exIds.some((id) => excludedNow.has(id))) {
+        // Ajout : un seul exercice, le plus proche du nom donné (pas déjà dans la séance visée si possible).
+        const pick = exs.find((e) => !ctx.program?.days.find((d) => d.id === targetDay)?.exercises.some((p) => p.exerciseId === e.id)) ?? exs[0];
+        actions.push({ type: "add_exercises", ids: [pick.id], text: targetDay });
+      } else actions.push({ type: polarity ? "exclude_exercises" : "include_exercises", ids: exIds });
+    }
     else if (foods.length) actions.push({ type: polarity ? "dislike_foods" : "like_foods", ids: foods });
   }
 
@@ -633,6 +728,7 @@ export function adjustContextSummary(q: Questionnaire, program: TrainingProgram 
     allergies: q.allergies,
     dislikedFoods: q.dislikes,
     excludedExercises: q.excludedExercises ?? [],
+    addedExercises: q.addedExercises ?? [],
     injuries: q.injuries,
     mealsPerDay: q.mealsPerDay,
     caloriesPerDay: calories,

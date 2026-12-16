@@ -15,6 +15,7 @@ Règles :
 - N'utilise que des identifiants présents dans les catalogues fournis (exercices, aliments). Jours : 0 = lundi … 6 = dimanche.
 - Si les jours d'entraînement de la personne changent d'une semaine à l'autre, utilise set_schedule_mode avec "flexible".
 - Pour un exercice à remplacer, exclus-le (exclude_exercises) : le moteur choisit automatiquement une alternative compatible avec le matériel et les douleurs. Pour « plus de machines », utilise set_equipment_pref "machines".
+- Pour AJOUTER un exercice à une séance (« rajoute du curl incliné à la séance pecs »), utilise add_exercises : ids = l'exercice, text = l'id de la séance du programme (program[].id) ; sans séance précisée, laisse text vide et le moteur choisit la séance qui travaille ce muscle. Le moteur réajuste la séance (temps) et le volume de la semaine. Pour enlever un exercice ajouté (addedExercises), utilise remove_added_exercises.
 - Organisation des séances : plusieurs découpages mènent au même objectif. Si la personne décrit l'organisation qu'elle aime (« pecs-biceps / dos-triceps / jambes / épaules », « PPL », « haut/bas »…), utilise set_split avec l'identifiant le plus proche ; s'il faut changer le nombre de séances, le moteur l'ajuste. Si elle cite des noms seulement comme exemples, ne change pas l'organisation.
 - Points faibles (« en retard », « à prioriser ») : add_priority_muscles. Points forts ou « trop de séances de X » : add_maintain_muscles ; le moteur remplace alors la 2e séance de ce groupe par une séance points faibles et garde un volume d'entretien. « Abdos à chaque séance » : set_abs_every_session 1.
 - Le moteur ajuste lui-même le nombre de séries et d'exercices pour tenir dans la durée de séance ; n'invente pas de volume.
@@ -58,7 +59,7 @@ const TOOL: Anthropic.Beta.Messages.BetaTool = {
 const ACTION_GUIDE = `Actions (champs non utilisés = null) :
 set_schedule_mode text "fixed"|"flexible" · set_training_days days · avoid_training_days days · set_sessions_per_week number 2–6 · set_session_minutes number (30/45/60/90)
 set_equipment_pref text "machines"|"free"|"mixed" · set_location text "gym"|"home_equipment"|"home_bodyweight"
-exclude_exercises ids · include_exercises ids · dislike_foods ids · like_foods ids
+exclude_exercises ids · include_exercises ids · add_exercises ids + text (id de séance, facultatif) · remove_added_exercises ids · dislike_foods ids · like_foods ids
 set_diet text "omnivore"|"vegetarian"|"vegan"|"pescatarian"|"halal"|"no_pork" · add_allergies / remove_allergies ids parmi gluten, lactose, nuts, peanuts, eggs, fish, shellfish, soy
 set_meals_per_day number 2–5 · set_calories number · adjust_calories number (-300..300) · reset_calories · set_steps number
 add_injuries / remove_injuries ids parmi shoulder, knee, lower_back, wrist_elbow, hip, neck, ankle · set_goal text muscle_gain|fat_loss|recomposition|strength|endurance · add_note text

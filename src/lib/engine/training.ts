@@ -107,6 +107,9 @@ const GROUP_SLOTS: Record<MuscleGroup, [MovementPattern, Role][]> = {
 };
 
 const cleanGroups = (g?: MuscleGroup[]) => Array.from(new Set((g ?? []).filter((x) => MUSCLE_GROUPS.includes(x))));
+/** Groupe musculaire principal d'un exercice (d'après son schéma de mouvement). */
+export const exerciseGroup = (e: Pick<Exercise, "pattern">): MuscleGroup | undefined => PATTERN_GROUP[e.pattern];
+
 export const groupList = (g: MuscleGroup[]) => {
   const names = g.map((x) => MUSCLE_GROUP_FR[x]);
   return names.length > 1 ? `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}` : (names[0] ?? "");
@@ -521,6 +524,39 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
   const weeklyCount: Record<string, number> = {};
   for (const k of split.days) weeklyCount[k] = (weeklyCount[k] ?? 0) + 1;
 
+  // Exercices ajoutés à la main : rattachés à leur séance (ou à la séance la plus proche si l'organisation a changé).
+  const addedByDay = new Map<string, Exercise[]>();
+  const addedNotes: string[] = [];
+  const addedSkipped: string[] = [];
+  for (const a of q.addedExercises ?? []) {
+    const ex = byId.get(a.exerciseId);
+    if (!ex) continue;
+    const blocked =
+      (q.excludedExercises ?? []).includes(ex.id) ||
+      ex.contraindications.some((c) => q.injuries.includes(c)) ||
+      !ex.equipment.every((eq) => ctx.equipment.includes(eq));
+    if (blocked) {
+      addedSkipped.push(ex.name);
+      continue;
+    }
+    let key = a.day;
+    if (!uniqueKeys.includes(key)) {
+      const g = PATTERN_GROUP[ex.pattern];
+      const lifting = uniqueKeys.filter((k) => !tpls[k].conditioning);
+      key =
+        lifting.find((k) => tpls[k].slots.some((sl) => sl.pattern === ex.pattern)) ??
+        lifting.find((k) => g !== undefined && tpls[k].major.includes(g)) ??
+        lifting.find((k) => g !== undefined && tpls[k].groups.includes(g)) ??
+        lifting[0] ??
+        uniqueKeys[0];
+      addedNotes.push(`${ex.name} déplacé dans la séance « ${tpls[key].name} » (l'organisation de la semaine a changé).`);
+    }
+    const list = addedByDay.get(key) ?? [];
+    if (!list.some((x) => x.id === ex.id)) addedByDay.set(key, [...list, ex]);
+  }
+  const isAdded = (p: PrescribedExercise) => p.added === true;
+  const isProtected = (p: PrescribedExercise) => isAdded(p) || isPriorityEx(p);
+
   const days: WorkoutDay[] = uniqueKeys.map((key) => {
     const tpl = tpls[key];
     const usedToday = new Set<string>();
@@ -575,6 +611,39 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
       prescribed.push({ slotId: slot.id, exerciseId: exercise.id, pattern: exercise.pattern, role: slot.role, sets, repRange, rir, restSec: exercise.pattern === "conditioning" ? 0 : sch.rest, notes });
     }
 
+    // Exercices ajoutés : polyarticulaires après les mouvements principaux, isolation avant le gainage.
+    // Les compléments du même muscle perdent une série pour garder un volume raisonnable.
+    for (const ex of addedByDay.get(key) ?? []) {
+      const existing = prescribed.find((p) => p.exerciseId === ex.id);
+      if (existing) {
+        existing.added = true;
+        continue;
+      }
+      const role: Role = ex.compound ? "secondary" : "accessory";
+      const sch = schemeFor(q.goal, q.level, role);
+      const sets = Math.max(2, Math.round(baseSets(q.level, role) * factor));
+      let repRange: [number, number] = sch.reps;
+      let notes: string | undefined;
+      if (ex.loadType === "time") {
+        repRange = [20, 45];
+        notes = "Durée en secondes par série.";
+      } else if (ex.pattern === "conditioning") {
+        repRange = [15, 25];
+        notes = "Durée en minutes.";
+      }
+      const rir = role === "accessory" && q.goal !== "strength" ? Math.max(0, rir0 - 1) : rir0;
+      const item: PrescribedExercise = { slotId: `${key}-add-${ex.id}`, exerciseId: ex.id, pattern: ex.pattern, role, sets: ex.pattern === "conditioning" ? 1 : sets, repRange, rir, restSec: ex.pattern === "conditioning" ? 0 : sch.rest, notes, added: true };
+      for (const p of prescribed) {
+        if (p.role === "main" || isPriorityEx(p) || p.sets <= 2) continue;
+        const other = byId.get(p.exerciseId);
+        if (other?.primary.some((m) => ex.primary.includes(m))) p.sets--;
+      }
+      const at = role === "secondary" ? prescribed.findIndex((p) => p.role === "accessory") : prescribed.findIndex((p) => p.pattern === "core" && !p.added);
+      prescribed.splice(at < 0 ? prescribed.length : at, 0, item);
+      usedToday.add(ex.id);
+      usage.set(ex.id, (usage.get(ex.id) ?? 0) + 1);
+    }
+
     // Abdos à chaque séance : un exercice de gainage en fin de séance s'il n'y en a pas déjà.
     const wantsAbs = q.absEverySession || priority.includes("abs");
     if (wantsAbs && !tpl.conditioning) {
@@ -597,26 +666,33 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
     const budget = q.sessionMinutes;
     let guard = 0;
     // Les points faibles et les abdos demandés sont réduits en dernier.
+    // Les exercices ajoutés à la main ne sont jamais retirés, et perdent des séries en tout dernier.
     const last = (pred: (p: PrescribedExercise) => boolean) => {
       const rev = [...day.exercises].reverse();
-      return rev.find((p) => pred(p) && !isPriorityEx(p)) ?? rev.find(pred);
+      return rev.find((p) => pred(p) && !isProtected(p)) ?? rev.find((p) => pred(p) && !isAdded(p)) ?? rev.find(pred);
     };
     const dec = (p?: PrescribedExercise) => (p ? (p.sets--, true) : false);
     const drop = (p: PrescribedExercise | undefined, min: number) => {
-      if (!p || day.exercises.length <= min) return false;
+      if (!p || isAdded(p) || day.exercises.length <= min) return false;
       day.exercises = day.exercises.filter((x) => x !== p);
       return true;
     };
     const base = (p: PrescribedExercise) => (p.role === "main" ? 4 : 3);
+    const coveredElsewhere = (p: PrescribedExercise) => day.exercises.some((x) => x !== p && PATTERN_GROUP[x.pattern] === PATTERN_GROUP[p.pattern]);
     while (dayMinutes(day, cfg, budget, byId) > budget && guard++ < 60) {
       const steps: (() => boolean)[] = [
-        () => dec(last((p) => p.role === "accessory" && p.sets > 2 && !isPriorityEx(p))),
-        () => dec(last((p) => p.role !== "accessory" && p.sets > base(p))),
-        () => drop(last((p) => p.role === "accessory" && !isPriorityEx(p)), 4),
-        () => dec(last((p) => p.role === "secondary" && p.sets > 2 && !isPriorityEx(p))),
-        () => dec(last((p) => p.role !== "main" && p.sets > 2)),
-        () => drop(last((p) => p.role === "accessory"), 3),
+        () => dec(last((p) => p.role === "accessory" && p.sets > 2 && !isProtected(p))),
+        () => dec(last((p) => p.role !== "accessory" && p.sets > base(p) && !isAdded(p))),
+        () => drop(last((p) => p.role === "accessory" && !isProtected(p)), 4),
+        () => dec(last((p) => p.role === "secondary" && p.sets > 2 && !isProtected(p))),
+        () => dec(last((p) => p.role !== "main" && p.sets > 2 && !isAdded(p))),
+        () => drop(last((p) => p.role === "accessory" && !isAdded(p)), 3),
+        // Place pour un exercice ajouté : les principaux passent de 4 à 3 séries, puis on retire un secondaire
+        // dont le groupe musculaire reste travaillé dans la séance (jamais le seul exercice du dos, par ex.).
+        () => day.exercises.some(isAdded) && dec(last((p) => p.role === "main" && p.sets > 3)),
+        () => day.exercises.some(isAdded) && drop(last((p) => p.role === "secondary" && !isProtected(p) && coveredElsewhere(p)), 3),
         () => dec(last((p) => p.role === "main" && p.sets > 2)),
+        () => dec(last((p) => isAdded(p) && p.sets > 2)),
       ];
       if (steps.some((step) => step())) continue;
       // Réduction des temps de repos en dernier recours
@@ -646,6 +722,25 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
     }
   }
 
+  // Exercices ajoutés : si un muscle dépasse nettement le volume utile, on retire des séries ailleurs
+  // (compléments non prioritaires du même muscle), sans jamais toucher aux exercices ajoutés.
+  const addedIds = new Set([...addedByDay.values()].flat().map((e) => e.id));
+  if (addedIds.size) {
+    const touched = new Set<Muscle>([...addedIds].flatMap((id) => byId.get(id)?.primary ?? []));
+    for (let guardVol = 0; guardVol < 30; guardVol++) {
+      const vol = weeklyVolume(days, weeklyCount, byId);
+      const over = [...touched].find((m) => (vol[m] ?? 0) > volumeTarget[1] + 2);
+      if (!over) break;
+      const candidates = days
+        .flatMap((d) => d.exercises.map((p) => ({ d, p })))
+        .filter(({ p }) => !isAdded(p) && p.role !== "main" && !isPriorityEx(p) && p.sets > 2 && byId.get(p.exerciseId)?.primary.includes(over))
+        .sort((a, b) => b.p.sets - a.p.sets);
+      if (!candidates.length) break;
+      candidates[0].p.sets--;
+      candidates[0].d.estimatedMinutes = Math.round(dayMinutes(candidates[0].d, cfg, q.sessionMinutes, byId));
+    }
+  }
+
   const scheduleMode = q.structure === "flexible" ? "flexible" : "fixed";
   const schedule = layoutSchedule(split.days, q.trainingDays);
 
@@ -659,6 +754,12 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
     rationale.push(`Planning flexible : pas de jours imposés. Fais simplement la séance suivante de la rotation quand tu peux (objectif ${q.daysPerWeek} séances par semaine, idéalement pas plus de 2 jours d'affilée).`);
   if (q.location === "gym" && q.equipmentPref === "machines") rationale.push("Préférence machines guidées et poulies : sécurisant, facile à charger seul et très efficace pour l'hypertrophie.");
   if (q.location === "gym" && q.equipmentPref === "free") rationale.push("Préférence poids libres : barres et haltères privilégiés, machines en complément.");
+  if (addedIds.size) {
+    const names = days.flatMap((d) => d.exercises.filter(isAdded).map((p) => `${byId.get(p.exerciseId)?.name ?? p.exerciseId} (${d.name})`));
+    rationale.push(`Exercices ajoutés par toi : ${names.join(", ")}. Ils sont conservés quand la séance doit tenir dans le temps ; les compléments qui travaillent les mêmes muscles ont été allégés pour garder un volume efficace.`);
+  }
+  rationale.push(...addedNotes);
+  if (addedSkipped.length) rationale.push(`Exercice(s) ajouté(s) mis de côté (matériel, douleur ou exclusion) : ${addedSkipped.join(", ")}.`);
   if (q.excludedExercises?.length) rationale.push(`${q.excludedExercises.length} exercice(s) exclu(s) à ta demande et remplacé(s) par des équivalents.`);
   if (q.location !== "gym") rationale.push(q.location === "home_bodyweight" ? "Entraînement au poids du corps : progression par variantes plus difficiles, tempo et répétitions." : "Entraînement à domicile avec le matériel disponible.");
 

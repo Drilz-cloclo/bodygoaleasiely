@@ -94,6 +94,8 @@ export interface Questionnaire {
   equipmentPref?: EquipmentPref;
   /** Exercices que la personne ne veut pas faire (exclus de la sélection). */
   excludedExercises?: string[];
+  /** Exercices ajoutés à la main dans une séance (identifiant de séance du programme : CHEST_BI, UP_A…). */
+  addedExercises?: AddedExercise[];
   /** Organisation choisie (identifiant du catalogue de splits) ; absent = recommandation du moteur. */
   splitPref?: string;
   /** Points faibles : plus de volume et de fréquence. */
@@ -323,6 +325,11 @@ export interface SafetyAssessment {
   alerts: string[];
 }
 
+export interface AddedExercise {
+  day: string;
+  exerciseId: string;
+}
+
 export interface PrescribedExercise {
   slotId: string;
   exerciseId: string;
@@ -333,6 +340,8 @@ export interface PrescribedExercise {
   rir: number;
   restSec: number;
   notes?: string;
+  /** Ajouté à la main par la personne : conservé quand la séance est raccourcie. */
+  added?: boolean;
 }
 
 export interface WorkoutDay {
