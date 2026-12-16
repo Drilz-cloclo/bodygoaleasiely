@@ -11,6 +11,7 @@ import { LineTrend } from "@/components/charts/LineTrend";
 import { ExerciseDetail } from "@/components/training/ExerciseDetail";
 import { ProgramDays, WeekStrip } from "@/components/training/ProgramWeek";
 import { ScheduleEditor } from "@/components/training/ScheduleEditor";
+import { ExtraSessionsCard } from "@/components/training/ExtraSessions";
 import { SplitEditor } from "@/components/training/SplitEditor";
 import { useApp } from "@/components/providers/AppProvider";
 import { detectPerformanceDecline, e1rmSeries, mesocycleWeek, nextSession, personalRecords } from "@/lib/engine";
@@ -75,7 +76,7 @@ function ProgramTab() {
           <div>
             <CardTitle>{plan.training.splitName}</CardTitle>
             <CardDescription>
-              {q.daysPerWeek} séances · ≈ {q.sessionMinutes} min · semaine {meso.index + 1}/{cfg.training.mesocycleWeeks} du cycle
+              {q.daysPerWeek} séances{next.extras.length ? ` + ${next.extras.length} en plus` : ""} · ≈ {q.sessionMinutes} min · semaine {meso.index + 1}/{cfg.training.mesocycleWeeks} du cycle
             </CardDescription>
           </div>
           {meso.isDeload ? <Badge tone="cyan">Semaine d&apos;allègement</Badge> : <Badge tone="accent">Semaine de progression</Badge>}
@@ -99,8 +100,26 @@ function ProgramTab() {
       <div data-tour="tr-days" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {plan.training.days.map((d) => {
           const days = plan.training.weeklySchedule.map((id, i) => (id === d.id ? i : -1)).filter((i) => i >= 0);
+          if (d.extra) {
+            const done = next.extras.find((x) => x.day.id === d.id)?.done;
+            return (
+              <div key={d.id} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-cyan/30 bg-cyan/[0.04] p-4">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{d.name}</p>
+                  <p className="truncate text-xs text-muted">
+                    <span className="font-medium text-cyan">En plus</span> · {d.extra.once ? "cette semaine" : "chaque semaine"} · ≈ {d.estimatedMinutes} min
+                    {d.extra.weekday !== undefined ? ` · ${["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"][d.extra.weekday]}` : ""}
+                    {done ? " · faite ✓" : ""}
+                  </p>
+                </div>
+                <Link href={`/app/training/session/${d.id}`} className={buttonVariants({ size: "sm", variant: !done && d.extra.weekday === weekday ? "primary" : "secondary" })}>
+                  <Play /> Lancer
+                </Link>
+              </div>
+            );
+          }
           return (
-            <div key={d.id} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
+            <div key={d.id} className="flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4">
               <div className="min-w-0">
                 <p className="truncate font-semibold">{d.name}</p>
                 <p className="truncate text-xs text-muted">
@@ -114,6 +133,8 @@ function ProgramTab() {
           );
         })}
       </div>
+
+      <ExtraSessionsCard />
 
       <SplitEditor />
 

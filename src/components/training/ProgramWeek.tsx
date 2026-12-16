@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { Clock, Loader2, Plus, Repeat, X } from "lucide-react";
 import { Badge, Button, useToast } from "@/components/ui";
 import { useApp } from "@/components/providers/AppProvider";
+import { weeklyTarget } from "@/lib/engine";
 import { DAY_SHORT } from "@/lib/labels";
 import type { PrescribedExercise, TrainingProgram } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ export function restLabel(sec: number) {
 }
 
 export function WeekStrip({ program, todayIndex, nextIndex, doneThisWeek }: { program: TrainingProgram; todayIndex?: number; nextIndex?: number; doneThisWeek?: number }) {
+  const target = weeklyTarget(program);
   if (program.scheduleMode === "flexible") {
     const rotation = program.rotation?.length ? program.rotation : program.weeklySchedule.filter((x): x is string => !!x);
     return (
@@ -36,12 +38,12 @@ export function WeekStrip({ program, todayIndex, nextIndex, doneThisWeek }: { pr
         {doneThisWeek !== undefined && (
           <div className="mt-3 flex items-center gap-2 text-xs text-muted">
             <span>Cette semaine</span>
-            <div className="flex gap-1" aria-label={`${doneThisWeek} séances sur ${program.daysPerWeek}`}>
-              {Array.from({ length: program.daysPerWeek }, (_, i) => (
+            <div className="flex gap-1" aria-label={`${doneThisWeek} séances sur ${target}`}>
+              {Array.from({ length: target }, (_, i) => (
                 <span key={i} className={cn("h-2 w-5 rounded-full", i < doneThisWeek ? "bg-accent" : "bg-surface-3")} />
               ))}
             </div>
-            <span className="tabular-nums">{doneThisWeek}/{program.daysPerWeek}</span>
+            <span className="tabular-nums">{doneThisWeek}/{target}</span>
           </div>
         )}
       </div>
@@ -51,10 +53,14 @@ export function WeekStrip({ program, todayIndex, nextIndex, doneThisWeek }: { pr
     <div className="grid grid-cols-7 gap-1.5">
       {program.weeklySchedule.map((dayId, i) => {
         const d = program.days.find((x) => x.id === dayId);
+        const plus = program.days.filter((x) => x.extra && x.extra.weekday === i);
         return (
-          <div key={i} className={cn("rounded-xl border px-1.5 py-2 text-center", d ? "border-accent/30 bg-accent/[0.06]" : "border-border bg-surface-2", todayIndex === i && "ring-2 ring-accent/60")}>
+          <div key={i} className={cn("rounded-xl border px-1.5 py-2 text-center", d ? "border-accent/30 bg-accent/[0.06]" : plus.length ? "border-cyan/30 bg-cyan/[0.06]" : "border-border bg-surface-2", todayIndex === i && "ring-2 ring-accent/60")}>
             <p className="text-[10px] text-muted">{DAY_SHORT[i]}</p>
-            <p className={cn("mt-0.5 truncate text-[11px] font-semibold", d ? "text-fg" : "text-subtle")}>{d ? d.name.replace(/^Séance\s*/i, "") : "Repos"}</p>
+            <p className={cn("mt-0.5 truncate text-[11px] font-semibold", d || plus.length ? "text-fg" : "text-subtle")}>{d ? d.name.replace(/^Séance\s*/i, "") : plus.length ? "" : "Repos"}</p>
+            {plus.map((x) => (
+              <p key={x.id} className="mt-0.5 truncate text-[10px] font-medium text-cyan" title={x.name}>+ {x.name.replace(/^(Cardio|Rappel|Séance en plus)\s*:\s*/i, "")}</p>
+            ))}
           </div>
         );
       })}

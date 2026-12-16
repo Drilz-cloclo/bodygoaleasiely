@@ -34,10 +34,35 @@ export function weekStartISO(today: Date): string {
   return toISODate(monday);
 }
 
-/** Nombre de jours avec au moins une séance dans la semaine courante (lundi → dimanche). */
+/** Séance « en plus » (rappel, cardio, full body ponctuel) : hors rotation. */
+export function isExtraDayId(id: string | undefined): boolean {
+  return !!id && (id.startsWith("XTRA_") || id.startsWith("COND_X_"));
+}
+
+/** Séances en plus présentes dans le programme (récurrentes + ponctuelles de la semaine). */
+export function extraDays(program: TrainingProgram): WorkoutDay[] {
+  return program.days.filter((d) => d.extra || isExtraDayId(d.id));
+}
+
+/** Séances visées cette semaine : programme + séances en plus. */
+export function weeklyTarget(program: TrainingProgram): number {
+  return program.daysPerWeek + extraDays(program).length;
+}
+
+/** Séances visées sur une semaine type (sans les séances ponctuelles), pour les moyennes glissantes. */
+export function recurringTarget(program: TrainingProgram): number {
+  return program.daysPerWeek + extraDays(program).filter((d) => !d.extra?.once).length;
+}
+
+/** Séances distinctes : une séance en plus le même jour qu'une séance du programme compte à part. */
+export function countSessions(workouts: WorkoutSessionLog[]): number {
+  return new Set(workouts.map((w) => (isExtraDayId(w.dayId) ? `${w.date}|${w.dayId}` : w.date))).size;
+}
+
+/** Nombre de séances dans la semaine courante (lundi → dimanche). */
 export function sessionsThisWeek(workouts: WorkoutSessionLog[], today = new Date()): number {
   const start = weekStartISO(today);
-  return new Set(workouts.filter((w) => daysBetween(start, w.date) >= 0 && daysBetween(start, w.date) < 7).map((w) => w.date)).size;
+  return countSessions(workouts.filter((w) => daysBetween(start, w.date) >= 0 && daysBetween(start, w.date) < 7));
 }
 
 export interface NextSession {
@@ -54,15 +79,19 @@ export interface NextSession {
   hint: string;
   /** Mode flexible : position de la prochaine séance dans la rotation. */
   rotationIndex?: number;
+  /** Séances en plus de la semaine, faites ou non. */
+  extras: { day: WorkoutDay; done: boolean }[];
 }
 
 /** Prochaine séance à faire selon le mode de planification. */
 export function nextSession(program: TrainingProgram, workouts: WorkoutSessionLog[], now = new Date()): NextSession {
   const today = toISODate(now);
   const weekday = (now.getDay() + 6) % 7;
-  const doneToday = workouts.some((w) => w.date === today);
+  const doneToday = workouts.some((w) => w.date === today && !isExtraDayId(w.dayId));
   const doneThisWeek = sessionsThisWeek(workouts, now);
-  const target = program.daysPerWeek;
+  const target = weeklyTarget(program);
+  const start = weekStartISO(now);
+  const extras = extraDays(program).map((day) => ({ day, done: workouts.some((w) => w.dayId === day.id && daysBetween(start, w.date) >= 0 && daysBetween(start, w.date) < 7) }));
   const byId = (id: string | null | undefined) => program.days.find((d) => d.id === id);
   const mode = scheduleMode(program);
 
@@ -83,6 +112,7 @@ export function nextSession(program: TrainingProgram, workouts: WorkoutSessionLo
     const reached = doneThisWeek >= target;
     return {
       mode,
+      extras,
       day,
       rotationIndex: idx,
       today: !doneToday && !reached,
@@ -100,14 +130,14 @@ export function nextSession(program: TrainingProgram, workouts: WorkoutSessionLo
 
   const planned = byId(program.weeklySchedule[weekday]);
   if (planned) {
-    return { mode, day: planned, today: !doneToday, doneToday, doneThisWeek, target, when: doneToday ? "Faite aujourd'hui" : "Aujourd'hui", hint: doneToday ? "Séance du jour enregistrée." : "Séance prévue aujourd'hui." };
+    return { mode, extras, day: planned, today: !doneToday, doneToday, doneThisWeek, target, when: doneToday ? "Faite aujourd'hui" : "Aujourd'hui", hint: doneToday ? "Séance du jour enregistrée." : "Séance prévue aujourd'hui." };
   }
   for (let i = 1; i <= 7; i++) {
     const d = byId(program.weeklySchedule[(weekday + i) % 7]);
     if (d) {
       const label = i === 1 ? "Demain" : WEEKDAY_LONG[(weekday + i) % 7].replace(/^./, (c) => c.toUpperCase());
-      return { mode, day: d, today: false, doneToday, doneThisWeek, target, when: label, hint: "Aujourd'hui : repos ou activité légère (marche, mobilité)." };
+      return { mode, extras, day: d, today: false, doneToday, doneThisWeek, target, when: label, hint: "Aujourd'hui : repos ou activité légère (marche, mobilité)." };
     }
   }
-  return { mode, today: false, doneToday, doneThisWeek, target, when: "—", hint: "Aucune séance planifiée." };
+  return { mode, extras, today: false, doneToday, doneThisWeek, target, when: "—", hint: "Aucune séance planifiée." };
 }

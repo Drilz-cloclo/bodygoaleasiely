@@ -1,6 +1,6 @@
 import type { CoachTone, Food, FoodLogEntry, GeneratedPlan, ProgressLog, Questionnaire, WorkoutSessionLog } from "@/lib/types";
 import { daysBetween, foodLogTotals, toISODate, adherence } from "./adaptation";
-import { nextSession } from "./schedule";
+import { countSessions, nextSession, weeklyTarget } from "./schedule";
 import { personalRecords } from "./progression";
 
 export interface Activity {
@@ -123,14 +123,15 @@ export function weeklyChallenges(a: Activity, plan: GeneratedPlan, q: Questionna
   monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
   const start = toISODate(monday);
   const inWeek = (d: string) => daysBetween(start, d) >= 0 && daysBetween(start, d) < 7;
-  const workouts = new Set(a.workouts.filter((w) => inWeek(w.date)).map((w) => w.date)).size;
+  const workouts = countSessions(a.workouts.filter((w) => inWeek(w.date)));
+  const target = weeklyTarget(plan.training);
   const steps = a.progress.filter((p) => inWeek(p.date) && (p.steps ?? 0) >= plan.stepsTarget).length;
   const sleep = a.progress.filter((p) => inWeek(p.date) && (p.sleepHours ?? 0) >= 7).length;
   const weigh = a.progress.filter((p) => inWeek(p.date) && p.weightKg).length;
   const foodDays = [...new Set(a.foodLogs.filter((f) => inWeek(f.date)).map((f) => f.date))];
   const protein = foodDays.filter((d) => foodLogTotals(a.foodLogs.filter((f) => f.date === d), foods).protein >= plan.nutrition.proteinG * 0.9).length;
   const list: Challenge[] = [
-    { id: "workouts", title: "Séances de la semaine", description: `Réaliser tes ${plan.training.daysPerWeek} séances prévues`, current: workouts, target: plan.training.daysPerWeek },
+    { id: "workouts", title: "Séances de la semaine", description: target > plan.training.daysPerWeek ? `Réaliser tes ${target} séances prévues (dont ${target - plan.training.daysPerWeek} en plus)` : `Réaliser tes ${target} séances prévues`, current: workouts, target },
     { id: "steps", title: "Objectif de pas", description: `Atteindre ${plan.stepsTarget.toLocaleString("fr-FR")} pas 5 jours`, current: steps, target: 5 },
     { id: "protein", title: "Protéines", description: "Atteindre ta cible de protéines 4 jours", current: protein, target: 4 },
   ];

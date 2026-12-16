@@ -62,7 +62,7 @@ export function generatePlan(q: Questionnaire, content: PlanContent, cfg: Engine
     `Âge calculé : ${age} ans.`,
     `Métabolisme de base : ${energy.bmrFormula === "katch_mcardle" ? "Katch-McArdle (masse maigre fiable)" : "Mifflin-St Jeor"} ≈ ${energy.bmrUsed} kcal.`,
     `Activité hors sport (déclarée + pas + travail) : facteur ${energy.palNonExercise}.`,
-    `Dépense liée aux séances : ≈ ${energy.exerciseKcalPerDay} kcal/jour en moyenne (${q.daysPerWeek} × ${q.sessionMinutes} min).`,
+    `Dépense liée aux séances : ≈ ${energy.exerciseKcalPerDay} kcal/jour en moyenne (${q.daysPerWeek} × ${q.sessionMinutes} min${energy.extraKcalPerWeek ? ` + séances en plus ≈ ${energy.extraKcalPerWeek} kcal/semaine` : ""}).`,
     `Masse grasse estimée : ${composition.bodyFatPct} % (${composition.rangePct[0]}-${composition.rangePct[1]} %, confiance ${composition.confidence === "high" ? "élevée" : composition.confidence === "medium" ? "moyenne" : "faible"}) — méthode : ${composition.method}.`,
     `Protéines calculées sur un poids de référence de ${nutrition.referenceWeightKg} kg.`,
     "1 kg de variation de masse corporelle ≈ 7 700 kcal (approximation, voir Hall 2011).",

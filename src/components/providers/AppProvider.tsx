@@ -22,6 +22,7 @@ import {
   generatePlan,
   mergeConfig,
   normalizeDays,
+  pruneExpiredExtras,
   rebuildPlan,
   withTrainingDays,
   type EngineConfig,
@@ -332,6 +333,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setContent((c) => ({ ...c, rules }));
     },
   };
+
+  // Séances en plus ponctuelles des semaines passées : retirées, et le plan est recalculé sans elles.
+  const pruning = useRef(false);
+  useEffect(() => {
+    const q = data.questionnaire;
+    if (!ready || !q || !data.plan || pruning.current) return;
+    const pruned = pruneExpiredExtras(q);
+    if (!pruned) return;
+    pruning.current = true;
+    void value.updateQuestionnaire(pruned).finally(() => (pruning.current = false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, data.questionnaire, data.plan]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

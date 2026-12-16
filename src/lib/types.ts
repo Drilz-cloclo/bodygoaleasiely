@@ -50,6 +50,24 @@ export type TargetBodyId =
   | "bodybuilding"
   | "performance";
 
+/** Séance ajoutée en plus du programme : rappel ciblé, cardio ou séance complète ponctuelle. */
+export type ExtraSessionKind = "booster" | "cardio" | "full";
+export type CardioType = "walk" | "run" | "bike" | "swim" | "rowing" | "hiit" | "sport" | "elliptical";
+export type CardioIntensity = "light" | "moderate" | "hard";
+export interface ExtraSession {
+  id: string;
+  kind: ExtraSessionKind;
+  minutes: 20 | 30 | 45 | 60 | 90;
+  cardio?: CardioType;
+  intensity?: CardioIntensity;
+  /** Groupes travaillés par une séance de rappel. */
+  focus?: MuscleGroup[];
+  /** Jour prévu (0 = lundi … 6 = dimanche), facultatif. */
+  weekday?: number;
+  /** Lundi (AAAA-MM-JJ) de la semaine concernée : séance ponctuelle. Absent = chaque semaine. */
+  once?: string;
+}
+
 export interface Questionnaire {
   // Étape 1 — profil
   firstName: string;
@@ -104,6 +122,8 @@ export interface Questionnaire {
   maintainMuscles?: MuscleGroup[];
   /** Gainage / abdos ajoutés à chaque séance. */
   absEverySession?: boolean;
+  /** Séances en plus du programme (chaque semaine ou ponctuelles). */
+  extraSessions?: ExtraSession[];
   /** Informations libres transmises au moteur d'ajustement et au coach IA. */
   extraNotes?: string;
   // Étape 8 — sécurité
@@ -280,6 +300,8 @@ export interface EnergyEstimate {
   bmrFormula: "mifflin_st_jeor" | "katch_mcardle";
   palNonExercise: number;
   exerciseKcalPerDay: number;
+  /** Dépense hebdomadaire des séances en plus récurrentes (incluse dans exerciseKcalPerDay). */
+  extraKcalPerWeek?: number;
   tdee: number;
   tdeeRange: [number, number];
 }
@@ -351,6 +373,8 @@ export interface WorkoutDay {
   exercises: PrescribedExercise[];
   estimatedMinutes: number;
   conditioning?: string;
+  /** Séance ajoutée en plus de l'organisation (hors rotation) : référence de la séance en plus. */
+  extra?: { id: string; kind: ExtraSessionKind; once?: string; weekday?: number };
 }
 
 export interface TrainingProgram {

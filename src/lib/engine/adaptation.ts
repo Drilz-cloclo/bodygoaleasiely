@@ -1,5 +1,6 @@
 import type { Food, FoodLogEntry, GeneratedPlan, Level, ProgressLog, Questionnaire, WorkoutSessionLog } from "@/lib/types";
 import type { EngineConfig } from "./config";
+import { countSessions, recurringTarget } from "./schedule";
 
 export const DAY_MS = 86400000;
 export const toISODate = (d: Date) => {
@@ -176,8 +177,8 @@ export function adherence(plan: GeneratedPlan, progress: ProgressLog[], workouts
   const planAge = plan.createdAt ? daysBetween(plan.createdAt.slice(0, 10), end) + 1 : days;
   days = Math.max(1, Math.min(days, planAge));
   const inWindow = (d: string) => daysBetween(d, end) >= 0 && daysBetween(d, end) < days;
-  const workoutsDone = new Set(workouts.filter((w) => inWindow(w.date)).map((w) => w.date)).size;
-  const workoutsPlanned = Math.floor((plan.training.daysPerWeek * days) / 7);
+  const workoutsDone = countSessions(workouts.filter((w) => inWindow(w.date)));
+  const workoutsPlanned = Math.floor((recurringTarget(plan.training) * days) / 7);
   const foodDays = new Set(foodLogs.filter((f) => inWindow(f.date)).map((f) => f.date)).size;
   const weighIns = progress.filter((p) => inWindow(p.date) && p.weightKg).length;
   const stepLogs = progress.filter((p) => inWindow(p.date) && typeof p.steps === "number");

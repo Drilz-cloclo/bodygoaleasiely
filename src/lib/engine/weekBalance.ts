@@ -56,6 +56,8 @@ export interface WeekBalance {
   todayEaten: DayMacros;
   status: BalanceStatus;
   noCompensation: boolean;
+  /** Dépense des séances en plus ponctuelles de la semaine, ajoutée à la cible (kcal). */
+  extraKcal: number;
   messages: string[];
 }
 
@@ -85,7 +87,14 @@ export function weekBalance(
   q: Pick<Questionnaire, "medical" | "weightKg">,
   logs: FoodLogEntry[],
   foodsById: Map<string, Food>,
-  opts: { now?: Date; minKcal?: number; vegPerDay?: number; fruitPerDay?: number } = {},
+  opts: {
+    now?: Date;
+    minKcal?: number;
+    vegPerDay?: number;
+    fruitPerDay?: number;
+    /** Dépense des séances en plus ponctuelles, par jour (0 = lundi) : ajoutée à la cible de ces jours, surtout en glucides. */
+    extraKcal?: number[];
+  } = {},
 ): WeekBalance {
   const now = opts.now ?? new Date();
   const today = iso(now);
@@ -116,16 +125,22 @@ export function weekBalance(
   const todayRow = days.find((d) => d.status === "today")!;
   const remainingDays = days.filter((d) => d.status === "today" || d.status === "upcoming").length;
   const consumed = counted.reduce((s, d) => add(s, d.totals), ZERO);
-  const target = scale(daily, counted.length);
+  // Séances en plus ponctuelles : leur dépense s'ajoute à la cible (énergie surtout fournie par les glucides).
+  const extraOf = (d: BalanceDay) => Math.max(0, opts.extraKcal?.[d.weekday] ?? 0);
+  const extraCounted = counted.reduce((s, d) => s + extraOf(d), 0);
+  const extraLeft = days.filter((d) => d.status === "today" || d.status === "upcoming").reduce((s, d) => s + extraOf(d), 0);
+  const extraKcal = days.reduce((s, d) => s + extraOf(d), 0);
+  const extraDay: DayMacros = { ...ZERO, kcal: extraLeft / remainingDays, carbs: extraLeft / remainingDays / 4 };
+  const target = add(scale(daily, counted.length), { ...ZERO, kcal: extraCounted, carbs: extraCounted / 4 });
   const gap = roundAll(Object.fromEntries(KEYS.map((k) => [k, target[k] - consumed[k]])) as unknown as DayMacros);
-  const ideal = roundAll(add(daily, scale(gap, 1 / remainingDays)));
+  const ideal = roundAll(add(add(daily, extraDay), scale(gap, 1 / remainingDays)));
 
   // Garde-fous : on étale l'écart sur les jours restants, dans des bornes raisonnables.
   const minKcal = Math.max(opts.minKcal ?? 0, daily.kcal * 0.85);
   const protein = clamp(ideal.protein, daily.protein, daily.protein * 1.3);
   const fat = clamp(ideal.fat, Math.max(daily.fat * 0.8, 0.6 * q.weightKg), daily.fat * 1.25);
-  const kcalWanted = noCompensation ? daily.kcal : clamp(ideal.kcal, minKcal, daily.kcal * 1.15);
-  const carbs = clamp((kcalWanted - protein * 4 - fat * 9) / 4, daily.carbs * 0.6, daily.carbs * 1.4);
+  const kcalWanted = noCompensation ? daily.kcal + extraDay.kcal : clamp(ideal.kcal, minKcal, daily.kcal * 1.15 + extraDay.kcal);
+  const carbs = clamp((kcalWanted - protein * 4 - fat * 9) / 4, daily.carbs * 0.6, daily.carbs * 1.4 + extraDay.carbs);
   let recommended: DayMacros = {
     protein,
     fat,
@@ -133,7 +148,7 @@ export function weekBalance(
     kcal: protein * 4 + carbs * 4 + fat * 9,
     fiber: clamp(ideal.fiber, daily.fiber, daily.fiber * 1.5),
   };
-  if (noCompensation) recommended = { ...daily, protein: Math.max(daily.protein, protein), fiber: recommended.fiber };
+  if (noCompensation) recommended = { ...add(daily, extraDay), protein: Math.max(daily.protein, protein), fiber: recommended.fiber };
   recommended = roundAll(recommended);
   const leftoverKcal = Math.round((ideal.kcal - recommended.kcal) * remainingDays);
 
@@ -179,6 +194,8 @@ export function weekBalance(
       messages.push(`Légumes et fruits en retrait (${vegEaten}/${vegTarget} portions de légumes, ${fruitEaten}/${fruitTarget} de fruits) : ajoute ${parts.join(" et ")} aujourd'hui.`);
     }
   }
+  if (extraKcal > 0)
+    messages.push(`Séance en plus cette semaine : ≈ ${Math.round(extraKcal)} kcal dépensées en plus, ajoutées à ta cible (surtout en glucides, pour récupérer).`);
   const skipped = days.filter((d) => d.status === "incomplete").length;
   const empty = days.filter((d) => d.status === "empty").length;
   if (skipped) messages.push(`${skipped} jour${skipped > 1 ? "s" : ""} trop peu rempli${skipped > 1 ? "s" : ""} (moins de ${Math.round(INCOMPLETE_SHARE * 100)} % de la cible) : non compté${skipped > 1 ? "s" : ""}, pour ne pas fausser le bilan.`);
@@ -195,13 +212,14 @@ export function weekBalance(
     target: roundAll(target),
     gap,
     ideal,
-    recommended: status === "not_enough_data" ? daily : recommended,
+    recommended: status === "not_enough_data" ? roundAll(add(daily, extraDay)) : recommended,
     leftoverKcal: status === "not_enough_data" ? 0 : leftoverKcal,
     extraPortions: status === "not_enough_data" ? { veg: 0, fruit: 0 } : extraPortions,
     vegFruit: { vegEaten, vegTarget, fruitEaten, fruitTarget },
     todayEaten: todayRow.totals,
     status,
     noCompensation,
+    extraKcal: Math.round(extraKcal),
     messages,
   };
 }

@@ -59,6 +59,7 @@ export const TOURS: Record<TourId, { label: string; steps: TourStep[] }> = {
       { target: tab("program"), title: "Programme", text: "Ta semaine, les séances à lancer et tous les réglages du programme." },
       { target: '[data-tour="tr-week"]', title: "Ta semaine", text: "Tes jours d'entraînement, la prochaine séance et où tu en es du cycle." },
       { target: '[data-tour="tr-days"]', title: "Lancer une séance", text: "« Lancer » ouvre le suivi : charges conseillées, minuterie de repos, records." },
+      { target: '[data-tour="tr-extra"]', title: "Séances en plus", text: "Un footing, un match, un rappel bras ? Ajoute-le : calories, volume et délai s'adaptent." },
       { target: '[data-tour="tr-split"]', title: "Organisation", text: "Full Body, Haut / Bas, PPL… et les muscles à prioriser." },
       { target: '[data-tour="tr-schedule"]', title: "Tes jours", text: "Jours fixes, ou mode flexible si ton emploi du temps change." },
       { target: '[data-tour="tr-detail"]', title: "Détail des séances", text: "⟲ remplace un exercice, « + » en ajoute un : la séance se réajuste toute seule." },

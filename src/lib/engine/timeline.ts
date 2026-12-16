@@ -58,7 +58,10 @@ export function estimateTimeline(
     let lo = Math.max(0.25, target.trainingYearsNeeded[0] - credit);
     let hi = Math.max(0.5, target.trainingYearsNeeded[1] - credit);
     const ageF = age > 55 ? 1.3 : age > 40 ? 1.15 : 1;
-    const freqF = q.daysPerWeek <= 2 ? 1.3 : q.daysPerWeek === 3 ? 1.1 : 1;
+    // Fréquence effective : une séance de rappel récurrente compte pour une demi-séance, une séance complète pour une.
+    const extra = (q.extraSessions ?? []).filter((e) => !e.once).reduce((n, e) => n + (e.kind === "full" ? 1 : e.kind === "booster" ? 0.5 : 0), 0);
+    const freq = q.daysPerWeek + extra;
+    const freqF = freq <= 2 ? 1.3 : freq < 3 ? 1.2 : freq < 4 ? 1.1 : freq < 5 ? 1 : 0.95;
     lo *= ageF * freqF;
     hi *= ageF * freqF;
     muscleWeeks = [Math.round(lo * 52), Math.round(hi * 52)];

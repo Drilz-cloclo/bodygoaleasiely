@@ -1,5 +1,8 @@
 import type {
   BodyCompositionEstimate,
+  CardioIntensity,
+  CardioType,
+  ExtraSession,
   EnergyEstimate,
   Level,
   NutritionTargets,
@@ -32,11 +35,85 @@ export function nonExercisePal(q: Questionnaire, cfg: EngineConfig): number {
   return Math.min(e.palCap, (declared + steps) / 2 + e.jobBonus[q.jobType]);
 }
 
+/**
+ * MET nets (MET − 1 : la dépense de repos est déjà comptée) pour une intensité modérée,
+ * d'après le Compendium of Physical Activities (Ainsworth 2011, mise à jour 2024).
+ */
+export const CARDIO_NET_MET: Record<CardioType, number> = {
+  walk: 3.3, // marche rapide ≈ 5,5-6 km/h
+  run: 8.0, // course ≈ 8-9 km/h
+  bike: 6.0, // vélo ≈ 20 km/h / vélo d'appartement modéré
+  swim: 6.0, // nage crawl modéré
+  rowing: 6.0, // rameur modéré
+  hiit: 7.0, // intervalles (récupérations incluses)
+  sport: 6.0, // sport collectif / raquette en loisir
+  elliptical: 4.0,
+};
+export const INTENSITY_FACTOR: Record<CardioIntensity, number> = { light: 0.75, moderate: 1, hard: 1.3 };
+export const CARDIO_FR: Record<CardioType, string> = {
+  walk: "Marche rapide",
+  run: "Course à pied",
+  bike: "Vélo",
+  swim: "Natation",
+  rowing: "Rameur",
+  hiit: "Intervalles (HIIT)",
+  sport: "Sport (foot, basket, raquette…)",
+  elliptical: "Elliptique",
+};
+export const INTENSITY_FR: Record<CardioIntensity, string> = { light: "facile", moderate: "modérée", hard: "soutenue" };
+
+/** Dépense estimée d'une séance en plus (kcal), au-delà du métabolisme de repos. */
+export function extraSessionKcal(e: ExtraSession, weightKg: number, cfg: EngineConfig, goal?: Questionnaire["goal"]): number {
+  const perMinPerMet = (3.5 * weightKg) / 200;
+  if (e.kind === "cardio") {
+    const met = CARDIO_NET_MET[e.cardio ?? "walk"] * INTENSITY_FACTOR[e.intensity ?? "moderate"];
+    return Math.round(met * perMinPerMet * e.minutes * 0.95);
+  }
+  const met = goal === "endurance" ? cfg.energy.netMet.endurance : cfg.energy.netMet.strength;
+  return Math.round(met * perMinPerMet * e.minutes * 0.85);
+}
+
+/** Séances en plus récurrentes (les ponctuelles ne modifient pas la moyenne, seulement leur semaine). */
+export function recurringExtras(q: Pick<Questionnaire, "extraSessions">): ExtraSession[] {
+  return (q.extraSessions ?? []).filter((e) => !e.once);
+}
+
+/** Lundi (AAAA-MM-JJ, heure locale) de la semaine d'une date. */
+export function weekMondayISO(d: Date): string {
+  const m = new Date(d);
+  m.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return `${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-${String(m.getDate()).padStart(2, "0")}`;
+}
+
+/** Dépense des séances ponctuelles de la semaine en cours, par jour (0 = lundi), pour l'équilibre de la semaine. */
+export function onceExtraKcalByDay(q: Questionnaire, cfg: EngineConfig, now = new Date()): number[] {
+  const out = Array(7).fill(0) as number[];
+  const week = weekMondayISO(now);
+  const todayIdx = (now.getDay() + 6) % 7;
+  for (const e of q.extraSessions ?? []) {
+    if (e.once !== week) continue;
+    out[e.weekday ?? todayIdx] += extraSessionKcal(e, q.weightKg, cfg, q.goal);
+  }
+  return out;
+}
+
+/** Retire les séances ponctuelles des semaines passées (null si rien à retirer). */
+export function pruneExpiredExtras(q: Questionnaire, now = new Date()): Questionnaire | null {
+  const week = weekMondayISO(now);
+  const list = q.extraSessions ?? [];
+  const kept = list.filter((e) => !e.once || e.once >= week);
+  return kept.length === list.length ? null : { ...q, extraSessions: kept };
+}
+
+export function extraKcalPerWeek(q: Questionnaire, cfg: EngineConfig): number {
+  return recurringExtras(q).reduce((s, e) => s + extraSessionKcal(e, q.weightKg, cfg, q.goal), 0);
+}
+
 export function exerciseKcalPerDay(q: Questionnaire, cfg: EngineConfig): number {
   const netMet = q.goal === "endurance" ? cfg.energy.netMet.endurance : cfg.energy.netMet.strength;
   // kcal/min = MET × 3,5 × poids / 200 (ACSM) ; séance effective ≈ 85 % de la durée (repos, transitions)
   const perMin = (netMet * 3.5 * q.weightKg) / 200;
-  const weekly = perMin * q.sessionMinutes * 0.85 * q.daysPerWeek;
+  const weekly = perMin * q.sessionMinutes * 0.85 * q.daysPerWeek + extraKcalPerWeek(q, cfg);
   return weekly / 7;
 }
 
@@ -55,6 +132,7 @@ export function estimateEnergy(q: Questionnaire, age: number, comp: BodyComposit
     bmrFormula: bmrKatch ? "katch_mcardle" : "mifflin_st_jeor",
     palNonExercise: Math.round(pal * 100) / 100,
     exerciseKcalPerDay: r(ex),
+    extraKcalPerWeek: recurringExtras(q).length ? extraKcalPerWeek(q, cfg) : undefined,
     tdee: r(tdee),
     tdeeRange: [r(tdee * (1 - u)), r(tdee * (1 + u))],
   };

@@ -7,7 +7,7 @@ import { Badge, Card, CardDescription, CardTitle, buttonVariants, useToast } fro
 import { MACRO_COLORS } from "@/components/plan/MacroBar";
 import { GroupCard, mealForNow } from "@/components/nutrition/FoodGuide";
 import { useApp } from "@/components/providers/AppProvider";
-import { balanceDayGuide, calorieBounds, dailyFoodGuide, nextSession, portionsEaten, weekBalance, type BalanceDay, type DayType, type WeekBalance } from "@/lib/engine";
+import { balanceDayGuide, calorieBounds, dailyFoodGuide, nextSession, onceExtraKcalByDay, portionsEaten, weekBalance, type BalanceDay, type DayType, type WeekBalance } from "@/lib/engine";
 import { DAY_LABEL, DAY_SHORT } from "@/lib/labels";
 import { cn, fmt } from "@/lib/utils";
 
@@ -30,7 +30,8 @@ export function useWeekBalance(now: Date) {
     const dayType: DayType = next.today || next.doneToday ? "training" : "rest";
     const base = dailyFoodGuide(plan.nutrition, q, content.foods, { dayType, trainingDaysPerWeek: plan.training.daysPerWeek, minKcal });
     const per = (k: string) => base.groups.find((g) => g.group === k)?.portions ?? 0;
-    const b = weekBalance(plan.nutrition, q, data.foodLogs, foodsById, { now, minKcal, vegPerDay: per("veg"), fruitPerDay: per("fruit") });
+    const extraKcal = onceExtraKcalByDay(q, cfg, now);
+    const b = weekBalance(plan.nutrition, q, data.foodLogs, foodsById, { now, minKcal, vegPerDay: per("veg"), fruitPerDay: per("fruit"), extraKcal });
     const guide = balanceDayGuide(b, plan.nutrition, q, content.foods, dayType);
     return { b, guide, dayType };
   }, [q, plan, cfg, data.workouts, data.foodLogs, content.foods, foodsById, now]);

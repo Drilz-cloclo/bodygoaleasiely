@@ -20,6 +20,7 @@ import {
   computeXp,
   motivationInsight,
   nextSession,
+  recurringTarget,
   personalizedMessage,
   personalRecords,
   recalibrate,
@@ -117,7 +118,7 @@ export default function DashboardPage() {
         <Kpi icon={<Scale />} label="Poids (moy. 7 j)" value={latest ? fmt.kg(latest.avg7) : "—"} hint={trend && trend.points >= 4 ? `${trend.slopeKgPerWeek > 0 ? "+" : ""}${trend.slopeKgPerWeek.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg/sem.` : "Pèse-toi 3-4 fois par semaine"} onClick={() => setCheckIn("weight")} />
         <Kpi icon={<Flame />} label="Calories du jour" value={`${fmt.int(todayTotals.kcal)}`} unit={`/ ${fmt.int(plan.nutrition.calories)}`} progress={todayTotals.kcal / plan.nutrition.calories} href="/app/nutrition?tab=journal" />
         <Kpi icon={<Footprints />} label="Pas aujourd'hui" value={todayProg?.steps ? fmt.int(todayProg.steps) : "—"} unit={`/ ${fmt.int(plan.stepsTarget)}`} progress={(todayProg?.steps ?? 0) / plan.stepsTarget} onClick={() => setCheckIn("steps")} />
-        <Kpi icon={<Dumbbell />} label="Séances (7 j)" value={`${adh.workoutsDone}`} unit={`/ ${plan.training.daysPerWeek}`} progress={adh.workoutsDone / plan.training.daysPerWeek} href="/app/training" />
+        <Kpi icon={<Dumbbell />} label="Séances (7 j)" value={`${adh.workoutsDone}`} unit={`/ ${recurringTarget(plan.training)}`} progress={adh.workoutsDone / recurringTarget(plan.training)} href="/app/training" />
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">

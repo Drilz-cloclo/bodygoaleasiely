@@ -407,7 +407,7 @@ function buildSteps(mode: Mode, active: number): Step[] {
       icon: Dumbbell,
       title: "Chaque séance, guidée série par série",
       pitch: "Ouvre la séance du jour : charges, répétitions et repos sont prescrits. Tu notes tes séries, le minuteur tourne, tes records sont détectés.",
-      points: ["⟲ Remplace un exercice par une alternative compatible", "+ Ajoute tes exercices : la séance se rééquilibre seule", "Organisation au choix : Full Body, PPL, Haut/Bas, Pecs-Biceps…"],
+      points: ["⟲ Remplace un exercice par une alternative compatible", "+ Ajoute tes exercices : la séance se rééquilibre seule", "Séance en plus (cardio, rappel, muscu) : calories et délai recalculés", "Organisation au choix : Full Body, PPL, Haut/Bas, Pecs-Biceps…"],
       tiers: [{ tier: "free", text: "programme et suivi" }, { tier: "premium", text: "courbes de progression" }],
       mock: <TrainingMock />,
       cta: { label: "Ouvrir l'entraînement", href: "/app/training" },

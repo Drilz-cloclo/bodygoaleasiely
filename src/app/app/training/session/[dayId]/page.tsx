@@ -197,13 +197,14 @@ export default function SessionPage({ params }: { params: Promise<{ dayId: strin
           const sug = suggestLoad(p, ex, data.workouts);
           const rows = draft.sets[p.slotId] ?? [];
           const isTime = ex.loadType === "time";
+          const isCardio = ex.pattern === "conditioning";
           return (
             <Card key={p.slotId} data-tour={first ? "ses-ex" : undefined} className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <button type="button" onClick={() => setDetail(ex)} className="min-w-0 text-left">
                   <p className="font-semibold">{ex.name}</p>
                   <p className="text-xs text-muted">
-                    {p.sets} × {p.repRange[0]}–{p.repRange[1]}{isTime ? " s" : ""} · RIR {p.rir} · repos {restLabel(p.restSec)}
+                    {isCardio ? `${p.repRange[1]} min${p.sets > 1 ? ` × ${p.sets}` : ""}` : `${p.sets} × ${p.repRange[0]}–${p.repRange[1]}${isTime ? " s" : ""} · RIR ${p.rir} · repos ${restLabel(p.restSec)}`}
                   </p>
                 </button>
                 <div data-tour={first ? "ses-tools" : undefined} className="flex shrink-0 gap-1">
@@ -215,11 +216,12 @@ export default function SessionPage({ params }: { params: Promise<{ dayId: strin
                 {sug.trend === "increase" ? <TrendingUp className="h-3.5 w-3.5 shrink-0 text-accent" /> : sug.trend === "decrease" ? <TrendingDown className="h-3.5 w-3.5 shrink-0 text-amber" /> : <Info className="h-3.5 w-3.5 shrink-0" />}
                 {sug.message}
               </p>
+              {isCardio && p.notes && <p className="mt-1.5 text-[11px] text-muted">{p.notes}</p>}
               {ex.tips[0] && <p className="mt-1.5 text-[11px] text-subtle">Astuce : {ex.tips[0]}</p>}
               <div className="mt-3 grid grid-cols-[1.5rem_1fr_1fr_4.5rem_2.75rem] items-center gap-2 text-[10px] uppercase tracking-wider text-subtle">
                 <span>#</span>
                 <span>{ex.loadType === "external" ? "Charge (kg)" : "Lest (kg)"}</span>
-                <span>{isTime ? "Secondes" : "Rép."}</span>
+                <span>{isCardio ? "Minutes" : isTime ? "Secondes" : "Rép."}</span>
                 <span>RIR</span>
                 <span />
               </div>

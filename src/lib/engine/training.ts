@@ -1,7 +1,9 @@
 import type {
+  CardioIntensity,
   Equipment,
   EquipmentPref,
   Exercise,
+  ExtraSession,
   Goal,
   InjuryArea,
   Level,
@@ -15,6 +17,7 @@ import type {
   WorkoutDay,
 } from "@/lib/types";
 import type { EngineConfig } from "./config";
+import { CARDIO_FR, INTENSITY_FR, weekMondayISO } from "./energy";
 
 type Role = PrescribedExercise["role"];
 interface Slot {
@@ -117,6 +120,50 @@ export const groupList = (g: MuscleGroup[]) => {
 const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 
 /** Séance dédiée aux points faibles (ex. « Dos & Pectoraux »). */
+/** Séance de rappel courte sur 1 à 3 groupes (en plus du programme). */
+function boosterTemplate(key: string, groups: MuscleGroup[]): DayTemplate {
+  const tpl = priorityTemplate(groups);
+  const gs = groups.filter((g) => g !== "abs").slice(0, 3);
+  const title = gs.length ? gs.map((g) => capital(MUSCLE_GROUP_FR[g])).join(" & ") : "Abdos";
+  const slots = gs.length ? tpl.slots : [s("xa1", "core", "secondary"), s("xa2", "core", "accessory"), s("xa3", "core", "accessory")];
+  return { ...tpl, key, name: `Rappel : ${title}`, focus: `Séance courte en plus pour ${gs.length ? groupList(gs) : "les abdos"}`, slots: slots.map((sl) => ({ ...sl, id: `${key}-${sl.id}` })) };
+}
+
+const INTENSITY_HINT: Record<CardioIntensity, string> = {
+  light: "tu peux parler sans effort",
+  moderate: "tu peux parler en phrases courtes",
+  hard: "parler devient difficile",
+};
+
+/** Séance cardio en plus : une seule « série » dont la durée est en minutes. */
+function cardioExtraDay(e: ExtraSession, equipment: string[]): WorkoutDay {
+  const type = e.cardio ?? "walk";
+  const intensity = e.intensity ?? "moderate";
+  const exerciseId = type === "hiit" ? (equipment.includes("cardio_machine") ? "intervals_bike" : "burpee") : type === "rowing" && equipment.includes("cardio_machine") ? "rower_intervals" : "zone2_cardio";
+  const key = `COND_X_${e.id}`;
+  return {
+    id: key,
+    name: `Cardio : ${CARDIO_FR[type]}`,
+    focus: `${e.minutes} min · intensité ${INTENSITY_FR[intensity]}`,
+    exercises: [
+      {
+        slotId: `${key}-c`,
+        exerciseId,
+        pattern: "conditioning",
+        role: "main",
+        sets: 1,
+        repRange: [e.minutes, e.minutes],
+        rir: 0,
+        restSec: 0,
+        notes: `${CARDIO_FR[type]} : ${e.minutes} min, intensité ${INTENSITY_FR[intensity]} (${INTENSITY_HINT[intensity]}). Échauffement de 5 min inclus.`,
+      },
+    ],
+    estimatedMinutes: e.minutes,
+    conditioning: `${CARDIO_FR[type]} en plus de ton programme`,
+    extra: { id: e.id, kind: "cardio", once: e.once, weekday: e.weekday },
+  };
+}
+
 function priorityTemplate(groups: MuscleGroup[]): DayTemplate {
   const gs = groups.filter((g) => g !== "abs").slice(0, 3);
   const slots: Slot[] = [];
@@ -516,7 +563,7 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
   const ctx: SelectionContext = { exercises, equipment: LOCATION_EQUIPMENT[q.location], injuries: q.injuries, level: q.level, goal: q.goal, excluded: q.excludedExercises, pref: q.location === "gym" ? q.equipmentPref : undefined };
   const { factor, reasons } = recoveryFactor(q, age, phaseIsCut, cfg);
   const rir0 = cfg.training.rirByWeek[q.level][0];
-  const maxEx = cfg.training.maxExercises[q.sessionMinutes] ?? 6;
+  const maxExFor = (minutes: number) => cfg.training.maxExercises[minutes] ?? (minutes <= 20 ? 3 : minutes <= 30 ? 4 : 6);
   const usage = new Map<string, number>();
 
   // Jours uniques (un modèle répété ne génère qu'une séance)
@@ -557,11 +604,12 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
   const isAdded = (p: PrescribedExercise) => p.added === true;
   const isProtected = (p: PrescribedExercise) => isAdded(p) || isPriorityEx(p);
 
-  const days: WorkoutDay[] = uniqueKeys.map((key) => {
+  const buildDay = (key: string, budgetMin: number): WorkoutDay => {
     const tpl = tpls[key];
+    const maxEx = maxExFor(budgetMin);
     const usedToday = new Set<string>();
     let slots = [...tpl.slots];
-    if (!tpl.conditioning && key !== "PRIO") {
+    if (!tpl.conditioning && key !== "PRIO" && !key.startsWith("XTRA_")) {
       // Points forts : on garde les mouvements principaux, on retire les compléments.
       slots = slots.filter((sl) => !(sl.role === "accessory" && maintain.includes(PATTERN_GROUP[sl.pattern] as MuscleGroup)));
       // Points faibles travaillés dans cette séance : un exercice de plus, placé avant les compléments.
@@ -663,7 +711,7 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
     const day: WorkoutDay = { id: key, name: tpl.name, focus, exercises: prescribed, estimatedMinutes: 0, conditioning: tpl.conditioning ? "Séance cardio" : undefined };
 
     // Ajustement au temps disponible : on retire d'abord des séries d'accessoires, puis des accessoires
-    const budget = q.sessionMinutes;
+    const budget = budgetMin;
     let guard = 0;
     // Les points faibles et les abdos demandés sont réduits en dernier.
     // Les exercices ajoutés à la main ne sont jamais retirés, et perdent des séries en tout dernier.
@@ -700,7 +748,8 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
     }
     day.estimatedMinutes = Math.round(dayMinutes(day, cfg, budget, byId));
     return day;
-  });
+  };
+  const days: WorkoutDay[] = uniqueKeys.map((key) => buildDay(key, q.sessionMinutes));
 
   // Équilibrage : ajoute des séries là où le volume est sous la cible et où le temps le permet
   const volumeTarget = cfg.training.weeklySetsPerMuscle[q.level].map((v) => Math.round(v * factor)) as [number, number];
@@ -741,6 +790,29 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
     }
   }
 
+  // Séances en plus : ajoutées après l'équilibrage, hors rotation (elles ne décalent pas les séances du programme).
+  // Les récurrentes comptent dans le volume hebdomadaire ; les ponctuelles n'existent que pendant leur semaine.
+  const thisWeek = weekMondayISO(now);
+  const extraNotes: string[] = [];
+  for (const e of q.extraSessions ?? []) {
+    if (e.once && e.once !== thisWeek) continue;
+    const when = e.once ? "cette semaine" : "chaque semaine";
+    if (e.kind === "cardio") {
+      const day = cardioExtraDay(e, ctx.equipment);
+      days.push(day);
+      extraNotes.push(`${day.name} (${e.minutes} min, intensité ${INTENSITY_FR[e.intensity ?? "moderate"]}) ${when}.`);
+      continue;
+    }
+    const key = `XTRA_${e.id}`;
+    const groups = cleanGroups(e.focus).length ? cleanGroups(e.focus) : priority.length ? priority : (["chest", "back"] as MuscleGroup[]);
+    tpls[key] = e.kind === "full" ? { ...T.FB_C, key, name: "Séance en plus : Full Body", focus: "Corps entier, en plus de ton programme" } : boosterTemplate(key, groups);
+    const day = buildDay(key, e.minutes);
+    day.extra = { id: e.id, kind: e.kind, once: e.once, weekday: e.weekday };
+    days.push(day);
+    if (!e.once) weeklyCount[key] = 1;
+    extraNotes.push(`${day.name} (${e.minutes} min) ${when}${e.kind === "booster" ? " : séries en plus sur ces muscles, comptées dans ton volume" : ""}.`);
+  }
+
   const scheduleMode = q.structure === "flexible" ? "flexible" : "fixed";
   const schedule = layoutSchedule(split.days, q.trainingDays);
 
@@ -758,6 +830,7 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
     const names = days.flatMap((d) => d.exercises.filter(isAdded).map((p) => `${byId.get(p.exerciseId)?.name ?? p.exerciseId} (${d.name})`));
     rationale.push(`Exercices ajoutés par toi : ${names.join(", ")}. Ils sont conservés quand la séance doit tenir dans le temps ; les compléments qui travaillent les mêmes muscles ont été allégés pour garder un volume efficace.`);
   }
+  if (extraNotes.length) rationale.push(`Séances en plus de ton organisation : ${extraNotes.join(" ")} Leur dépense est ajoutée à tes calories et leur volume au suivi de la semaine.`);
   rationale.push(...addedNotes);
   if (addedSkipped.length) rationale.push(`Exercice(s) ajouté(s) mis de côté (matériel, douleur ou exclusion) : ${addedSkipped.join(", ")}.`);
   if (q.excludedExercises?.length) rationale.push(`${q.excludedExercises.length} exercice(s) exclu(s) à ta demande et remplacé(s) par des équivalents.`);
