@@ -24,6 +24,7 @@ Les calculs viennent d'un **moteur algorithmique déterministe** fondé sur des 
 | Coach (`/app/coach`) | Coach IA fondé sur les données réelles ; en séance, charge exacte de la série suivante à partir de « 120 kg × 12 au développé couché guidé » ; séance du jour avec charges ; modifications de programme applicables d'un geste ; repli automatique sur l'analyse du moteur |
 | Objectifs (`/app/goals`) | Objectifs du jour, défis de la semaine, badges, niveaux, série avec joker, propositions d'allègement |
 | Guide (`/app/guide`, public : `/guide`) | Didacticiel de 3 minutes en 9 étapes : aperçus d'interface (marqués « Exemple »), forfait concerné par chaque option, bouton « Essayer » vers l'écran réel ; invitation sur l'accueil jusqu'à ce qu'il soit terminé |
+| Visites guidées (`src/components/tour`) | La page s'assombrit et une zone est mise en avant avec une courte explication : d'abord une visite des onglets (barre latérale, ou barre du bas + menu « Plus » sur mobile, bouton Ajuster, forfait), puis une mini-visite de chaque page (cartes de l'accueil, onglets de Nutrition, réglages de l'entraînement, séance en cours…) à sa première ouverture. Bouton « Visite » en haut de chaque page pour la revoir, « Ne plus proposer » pour couper les lancements automatiques, « Revoir toutes les visites » dans le Guide |
 | Paramètres (`/app/settings`) | Profil, consentements, export JSON, suppression du compte, rappels, abonnement |
 | Administration (`/admin`) | Utilisateurs et forfaits, exercices, aliments, recettes, modèles et images, références, règles du moteur |
 

@@ -63,7 +63,7 @@ export function SplitEditor() {
   }
 
   return (
-    <Card>
+    <Card data-tour="tr-split">
       <CardTitle className="flex items-center gap-2">
         <Layers className="h-4 w-4 text-accent" /> Organisation du programme
       </CardTitle>

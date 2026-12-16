@@ -13,7 +13,7 @@ export function FeatureGate({ feature, children, title, compact }: { feature: Fe
   if (hasFeature(tier, feature)) return <>{children}</>;
   const need = TIER_INFO[requiredTier(feature)];
   return (
-    <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-surface/60 text-center", compact ? "px-4 py-6" : "px-6 py-12")}>
+    <div data-tour={`gate-${feature}`} className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-surface/60 text-center", compact ? "px-4 py-6" : "px-6 py-12")}>
       <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet/15 text-violet">
         <Lock className="h-5 w-5" />
       </span>

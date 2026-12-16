@@ -33,7 +33,7 @@ function Progress() {
   const [checkIn, setCheckIn] = useState(false);
   return (
     <div>
-      <PageHeader title="Progrès" subtitle="Tes mesures, tes photos et tes bilans." actions={<Button onClick={() => setCheckIn(true)}><Plus /> Point du jour</Button>} />
+      <PageHeader title="Progrès" subtitle="Tes mesures, tes photos et tes bilans." actions={<Button data-tour="pg-checkin" onClick={() => setCheckIn(true)}><Plus /> Point du jour</Button>} />
       <Tabs value={tab} onChange={(t) => router.replace(`/app/progress?tab=${t}`, { scroll: false })} items={[{ value: "tracking", label: "Suivi" }, { value: "photos", label: "Photos" }, { value: "reviews", label: "Bilans" }]} className="mb-5 w-fit" />
       {tab === "tracking" && <Tracking onAdd={() => setCheckIn(true)} />}
       {tab === "photos" && <Photos />}

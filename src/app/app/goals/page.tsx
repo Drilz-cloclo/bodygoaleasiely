@@ -40,19 +40,19 @@ export default function GoalsPage() {
     <div className="space-y-5">
       <PageHeader title="Objectifs" subtitle={personalizedMessage(q, q.coachTone, now.getHours())} />
       <div className="grid gap-4 md:grid-cols-3">
-        <Card>
+        <Card data-tour="goals-level">
           <p className="text-xs text-muted">Niveau</p>
           <p className="mt-1 text-4xl font-semibold">{lvl.level}</p>
           <Progress value={lvl.progress * 100} className="mt-3 h-2" barClassName="bg-violet" />
           <p className="mt-2 text-[11px] text-muted">{lvl.xpInLevel} / {lvl.xpForNext} XP · {xp} XP au total</p>
           <p className="mt-2 text-[11px] text-subtle">Séance 50 XP · journée de journal 10 · objectif de pas 10 · pesée 5 · point du jour 5</p>
         </Card>
-        <Card>
+        <Card data-tour="goals-streak">
           <p className="text-xs text-muted">Série de jours actifs</p>
           <p className="mt-1 flex items-baseline gap-2 text-4xl font-semibold">{st.days}<Flame className="h-6 w-6 text-amber" /></p>
           <p className="mt-3 text-[11px] text-muted">Un oubli par semaine ne casse pas ta série (joker{st.jokersUsed ? ` utilisé ${st.jokersUsed} fois` : " disponible"}).</p>
         </Card>
-        <Card className={cn(insight.struggling && "border-violet/30")}>
+        <Card data-tour="goals-coach" className={cn(insight.struggling && "border-violet/30")}>
           <p className="flex items-center gap-1.5 text-xs text-muted"><Sparkles className="h-3.5 w-3.5 text-violet" /> Message du coach</p>
           <p className="mt-2 text-sm">{insight.message}</p>
           {insight.proposals.length > 0 && (
@@ -68,7 +68,7 @@ export default function GoalsPage() {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
+        <Card data-tour="goals-today">
           <CardTitle>Aujourd&apos;hui</CardTitle>
           <ul className="mt-3 space-y-2">
             {goals.map((g) => (
@@ -79,7 +79,7 @@ export default function GoalsPage() {
             ))}
           </ul>
         </Card>
-        <Card>
+        <Card data-tour="goals-challenges">
           <CardTitle>Défis de la semaine</CardTitle>
           <CardDescription>Remis à zéro chaque lundi.</CardDescription>
           <ul className="mt-3 space-y-3">
@@ -97,7 +97,7 @@ export default function GoalsPage() {
         </Card>
       </div>
 
-      <Card>
+      <Card data-tour="goals-badges">
         <CardTitle>Badges</CardTitle>
         <CardDescription>{bs.filter((b) => b.earned).length} / {bs.length} obtenus</CardDescription>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

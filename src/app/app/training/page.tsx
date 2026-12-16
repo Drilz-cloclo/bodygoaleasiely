@@ -70,7 +70,7 @@ function ProgramTab() {
 
   return (
     <div className="space-y-5">
-      <Card>
+      <Card data-tour="tr-week">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle>{plan.training.splitName}</CardTitle>
@@ -96,7 +96,7 @@ function ProgramTab() {
         )}
       </Card>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div data-tour="tr-days" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {plan.training.days.map((d) => {
           const days = plan.training.weeklySchedule.map((id, i) => (id === d.id ? i : -1)).filter((i) => i >= 0);
           return (
@@ -119,7 +119,7 @@ function ProgramTab() {
 
       <ScheduleEditor />
 
-      <Card>
+      <Card data-tour="tr-detail">
         <CardTitle>Détail des séances</CardTitle>
         <CardDescription>Touche ⟲ pour remplacer un exercice par une alternative compatible avec ton matériel.</CardDescription>
         <div className="mt-4">

@@ -89,7 +89,7 @@ export default function DashboardPage() {
           </>
         }
         actions={
-          <Button onClick={() => setCheckIn("weight")}>
+          <Button data-tour="checkin" onClick={() => setCheckIn("weight")}>
             <Plus /> Point du jour
           </Button>
         }
@@ -113,7 +113,7 @@ export default function DashboardPage() {
       )}
 
       {/* KPI */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div data-tour="dash-kpis" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi icon={<Scale />} label="Poids (moy. 7 j)" value={latest ? fmt.kg(latest.avg7) : "—"} hint={trend && trend.points >= 4 ? `${trend.slopeKgPerWeek > 0 ? "+" : ""}${trend.slopeKgPerWeek.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} kg/sem.` : "Pèse-toi 3-4 fois par semaine"} onClick={() => setCheckIn("weight")} />
         <Kpi icon={<Flame />} label="Calories du jour" value={`${fmt.int(todayTotals.kcal)}`} unit={`/ ${fmt.int(plan.nutrition.calories)}`} progress={todayTotals.kcal / plan.nutrition.calories} href="/app/nutrition?tab=journal" />
         <Kpi icon={<Footprints />} label="Pas aujourd'hui" value={todayProg?.steps ? fmt.int(todayProg.steps) : "—"} unit={`/ ${fmt.int(plan.stepsTarget)}`} progress={(todayProg?.steps ?? 0) / plan.stepsTarget} onClick={() => setCheckIn("steps")} />
@@ -122,7 +122,7 @@ export default function DashboardPage() {
 
       <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
         {/* Poids */}
-        <Card>
+        <Card data-tour="dash-weight">
           <div className="flex items-start justify-between">
             <div>
               <CardTitle>Évolution du poids</CardTitle>
@@ -140,7 +140,7 @@ export default function DashboardPage() {
         </Card>
 
         {/* Objectifs du jour */}
-        <Card>
+        <Card data-tour="dash-goals">
           <div className="flex items-center justify-between">
             <CardTitle>Objectifs du jour</CardTitle>
             <Badge tone="accent"><Flame className="h-3 w-3" /> {st.days} j</Badge>
@@ -165,7 +165,7 @@ export default function DashboardPage() {
 
       <div className="grid gap-5 lg:grid-cols-3">
         {/* Prochaine séance */}
-        <Card className={cn(next.today && "border-accent/30")}>
+        <Card data-tour="dash-session" className={cn(next.today && "border-accent/30")}>
           <CardTitle className="flex items-center gap-2">
             <Dumbbell className="h-4 w-4 text-accent" /> {next.mode === "flexible" ? "Prochaine séance" : next.day && (next.today || next.doneToday) ? "Séance du jour" : "Prochaine séance"}
           </CardTitle>
@@ -196,7 +196,7 @@ export default function DashboardPage() {
         </Card>
 
         {/* Macros du jour */}
-        <Card>
+        <Card data-tour="dash-macros">
           <CardTitle className="flex items-center gap-2"><UtensilsCrossed className="h-4 w-4 text-accent" /> Macros du jour</CardTitle>
           <div className="mt-4 space-y-3">
             {[
@@ -219,7 +219,7 @@ export default function DashboardPage() {
         </Card>
 
         {/* Récupération & régularité */}
-        <Card>
+        <Card data-tour="dash-regularity">
           <CardTitle className="flex items-center gap-2"><Activity className="h-4 w-4 text-accent" /> Régularité et récupération</CardTitle>
           <div className="mt-4 grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-surface-2 p-3">
@@ -244,6 +244,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Recalibrage */}
+      <div data-tour="dash-recal">
       <FeatureGate feature="auto_adaptation" title="Recalibrage automatique des calories" compact>
         <Card>
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -270,6 +271,7 @@ export default function DashboardPage() {
           {recal.suggestion && recal.status === "adjust" && <p className="mt-2 text-xs text-muted">{recal.suggestion}</p>}
         </Card>
       </FeatureGate>
+      </div>
 
       <CheckInDialog open={checkIn !== null} onClose={() => setCheckIn(null)} focus={checkIn ?? undefined} />
     </div>

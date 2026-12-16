@@ -7,6 +7,7 @@ import { Bot, ChefHat, ClipboardList, Compass, Dumbbell, LayoutDashboard, Loader
 import { Logo } from "@/components/brand/Logo";
 import { Badge, Button, useToast } from "@/components/ui";
 import { AdjustPanel } from "@/components/app/AdjustPanel";
+import { TourButton, TourManager } from "@/components/tour/SpotlightTour";
 import { useApp } from "@/components/providers/AppProvider";
 import { TIER_INFO } from "@/lib/features";
 import { cn, todayISO } from "@/lib/utils";
@@ -76,6 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Link
               key={n.href}
               href={n.href}
+              data-tour={`nav-${n.href}`}
               className={cn(
                 "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition",
                 isActive(path, n.href) ? "bg-surface-3 text-fg" : "text-muted hover:bg-surface-2 hover:text-fg",
@@ -85,12 +87,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
           {isAdmin && (
-            <Link href="/admin" className="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-fg">
+            <Link href="/admin" data-tour="nav-admin" className="mt-2 flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted transition hover:bg-surface-2 hover:text-fg">
               <Shield className="h-4 w-4" /> Administration
             </Link>
           )}
         </nav>
-        <div className="rounded-2xl border border-border bg-surface-2 p-3">
+        <div data-tour="nav-account" className="rounded-2xl border border-border bg-surface-2 p-3">
           <div className="flex items-center justify-between">
             <p className="truncate text-sm font-semibold">{data.profile?.displayName}</p>
             <Badge tone={tier === "free" ? "neutral" : tier === "premium" ? "accent" : "violet"}>{TIER_INFO[tier].name}</Badge>
@@ -105,28 +107,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* En-tête mobile */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border/60 bg-bg/85 px-4 py-3 backdrop-blur-lg md:hidden">
         <Logo href="/app" />
-        <Badge tone={tier === "free" ? "neutral" : tier === "premium" ? "accent" : "violet"}>{TIER_INFO[tier].name}</Badge>
+        <Badge data-tour="tier-badge" tone={tier === "free" ? "neutral" : tier === "premium" ? "accent" : "violet"}>{TIER_INFO[tier].name}</Badge>
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-8">{children}</main>
       <AdjustPanel />
+      <TourManager />
 
       {/* Navigation basse (mobile) */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-border/60 bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-lg md:hidden" aria-label="Navigation mobile">
         <div className="grid grid-cols-5">
           {MOBILE_MAIN.map((n) => (
-            <Link key={n.href} href={n.href} className={cn("flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium", isActive(path, n.href) ? "text-accent" : "text-muted")}>
+            <Link key={n.href} href={n.href} data-tour={`mnav-${n.href}`} className={cn("flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium", isActive(path, n.href) ? "text-accent" : "text-muted")}>
               <n.icon className="h-5 w-5" /> {n.label}
             </Link>
           ))}
-          <button type="button" onClick={() => setMore(true)} className={cn("flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium", more ? "text-accent" : "text-muted")}>
+          <button type="button" data-tour="mnav-more" onClick={() => setMore(true)} className={cn("flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium", more ? "text-accent" : "text-muted")}>
             <Menu className="h-5 w-5" /> Plus
           </button>
         </div>
       </nav>
       {more && (
         <div className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm md:hidden animate-fade-in" onClick={() => setMore(false)}>
-          <div className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] animate-fade-up" onClick={(e) => e.stopPropagation()}>
+          <div role="dialog" aria-label="Menu" className="absolute inset-x-0 bottom-0 rounded-t-3xl border-t border-border bg-surface p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] animate-fade-up" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between">
               <p className="font-semibold">Menu</p>
               <Button variant="ghost" size="icon" onClick={() => setMore(false)} aria-label="Fermer">
@@ -157,7 +160,10 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      <div className="flex flex-wrap items-center gap-2">
+        <TourButton />
+        {actions}
+      </div>
     </div>
   );
 }

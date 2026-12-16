@@ -9,6 +9,7 @@ import { useApp } from "@/components/providers/AppProvider";
 import { ExerciseDetail } from "@/components/training/ExerciseDetail";
 import { SwapDialog } from "@/components/training/SwapDialog";
 import { restLabel } from "@/components/training/ProgramWeek";
+import { TourButton } from "@/components/tour/SpotlightTour";
 import { applyMesocycle, applyReadiness, mesocycleWeek, personalRecords, readiness, suggestLoad, type ReadinessResult } from "@/lib/engine";
 import type { Exercise, PrescribedExercise, WorkoutSetLog } from "@/lib/types";
 import { cn, todayISO, uid } from "@/lib/utils";
@@ -178,7 +179,10 @@ export default function SessionPage({ params }: { params: Promise<{ dayId: strin
     <div className="pb-24">
       <div className="mb-5 flex items-center justify-between gap-3">
         <Link href="/app/training" className={buttonVariants({ variant: "ghost", size: "sm" })}><ArrowLeft /> Programme</Link>
-        <Badge tone="accent">{doneCount} / {allRows.length} séries</Badge>
+        <div className="flex items-center gap-1">
+          <TourButton />
+          <Badge tone="accent">{doneCount} / {allRows.length} séries</Badge>
+        </div>
       </div>
       <h1 className="text-2xl font-semibold tracking-tight">{day.name}</h1>
       <p className="text-sm text-muted">{day.focus}</p>
@@ -186,14 +190,15 @@ export default function SessionPage({ params }: { params: Promise<{ dayId: strin
       {meso.isDeload && <p className="mt-2 rounded-xl border border-cyan/30 bg-cyan/10 px-3 py-2 text-xs">Semaine d&apos;allègement : moins de séries, mêmes charges.</p>}
 
       <div className="mt-5 space-y-4">
-        {prescribed.map((p) => {
+        {prescribed.map((p, pi) => {
           const ex = exById.get(p.exerciseId);
+          const first = pi === prescribed.findIndex((x) => exById.has(x.exerciseId));
           if (!ex) return null;
           const sug = suggestLoad(p, ex, data.workouts);
           const rows = draft.sets[p.slotId] ?? [];
           const isTime = ex.loadType === "time";
           return (
-            <Card key={p.slotId} className="p-4">
+            <Card key={p.slotId} data-tour={first ? "ses-ex" : undefined} className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <button type="button" onClick={() => setDetail(ex)} className="min-w-0 text-left">
                   <p className="font-semibold">{ex.name}</p>
@@ -201,12 +206,12 @@ export default function SessionPage({ params }: { params: Promise<{ dayId: strin
                     {p.sets} × {p.repRange[0]}–{p.repRange[1]}{isTime ? " s" : ""} · RIR {p.rir} · repos {restLabel(p.restSec)}
                   </p>
                 </button>
-                <div className="flex shrink-0 gap-1">
+                <div data-tour={first ? "ses-tools" : undefined} className="flex shrink-0 gap-1">
                   <Button variant="ghost" size="icon" aria-label="Voir la technique" onClick={() => setDetail(ex)}><Info /></Button>
                   <Button variant="ghost" size="icon" aria-label="Remplacer l'exercice" onClick={() => setSwap(p)}><Repeat /></Button>
                 </div>
               </div>
-              <p className="mt-2 flex gap-1.5 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted">
+              <p data-tour={first ? "ses-sug" : undefined} className="mt-2 flex gap-1.5 rounded-lg bg-surface-2 px-3 py-2 text-[11px] text-muted">
                 {sug.trend === "increase" ? <TrendingUp className="h-3.5 w-3.5 shrink-0 text-accent" /> : sug.trend === "decrease" ? <TrendingDown className="h-3.5 w-3.5 shrink-0 text-amber" /> : <Info className="h-3.5 w-3.5 shrink-0" />}
                 {sug.message}
               </p>
@@ -220,7 +225,7 @@ export default function SessionPage({ params }: { params: Promise<{ dayId: strin
               </div>
               <div className="mt-1 space-y-1.5">
                 {rows.map((r, i) => (
-                  <div key={i} className={cn("grid grid-cols-[1.5rem_1fr_1fr_4.5rem_2.75rem] items-center gap-2 rounded-xl transition", r.done && "opacity-70")}>
+                  <div key={i} data-tour={first && i === 0 ? "ses-done" : undefined} className={cn("grid grid-cols-[1.5rem_1fr_1fr_4.5rem_2.75rem] items-center gap-2 rounded-xl transition", r.done && "opacity-70")}>
                     <span className="text-center text-xs text-muted">{i + 1}</span>
                     <Input inputMode="decimal" value={r.weight} placeholder={ex.loadType === "external" ? "kg" : "0"} onChange={(e) => updateSet(p.slotId, i, { weight: e.target.value })} className="h-10 text-center" aria-label={`Charge série ${i + 1}`} />
                     <Input inputMode="numeric" value={r.reps} onChange={(e) => updateSet(p.slotId, i, { reps: e.target.value })} className="h-10 text-center" aria-label={`Répétitions série ${i + 1}`} />
@@ -270,7 +275,7 @@ export default function SessionPage({ params }: { params: Promise<{ dayId: strin
         )}
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 md:px-8">
           <Button variant="ghost" onClick={abandon}>Abandonner</Button>
-          <Button onClick={finish} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <Check />} Terminer la séance</Button>
+          <Button data-tour="ses-finish" onClick={finish} disabled={busy}>{busy ? <Loader2 className="animate-spin" /> : <Check />} Terminer la séance</Button>
         </div>
       </div>
 

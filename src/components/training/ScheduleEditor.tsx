@@ -45,7 +45,7 @@ export function ScheduleEditor() {
   }
 
   return (
-    <Card>
+    <Card data-tour="tr-schedule">
       <CardTitle>Mes jours d&apos;entraînement</CardTitle>
       <CardDescription>Ton emploi du temps change d&apos;une semaine à l&apos;autre ? Passe en mode flexible. Tu peux revenir en jours fixes quand tu veux.</CardDescription>
       <div className="mt-4 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Mode de planification">

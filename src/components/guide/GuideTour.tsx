@@ -29,6 +29,7 @@ import { MacroBar } from "@/components/plan/MacroBar";
 import { Badge, Button, buttonVariants } from "@/components/ui";
 import { TIER_INFO } from "@/lib/features";
 import type { Tier } from "@/lib/types";
+import { startTour } from "@/components/tour/tours";
 import { cn } from "@/lib/utils";
 
 /** Ouvre le panneau « Ajuster » de l'application (écouté par AdjustPanel). */
@@ -616,8 +617,15 @@ export function GuideTour({ mode, onClose }: { mode: Mode; onClose?: () => void 
         <span className="hidden text-[11px] text-subtle sm:block">Durée totale ≈ {Math.round(total / 60 * 2) / 2} min · flèches du clavier ou glisser</span>
         {last ? (
           mode === "app" ? (
-            <Link href="/app" className={buttonVariants()} onClick={onClose}>
-              C&apos;est parti <ArrowRight />
+            <Link
+              href="/app"
+              className={buttonVariants()}
+              onClick={() => {
+                onClose?.();
+                startTour("nav", "dashboard");
+              }}
+            >
+              Où trouver tout ça <ArrowRight />
             </Link>
           ) : (
             <Link href="/auth" className={buttonVariants()}>

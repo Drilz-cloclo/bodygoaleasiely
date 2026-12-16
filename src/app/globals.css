@@ -148,3 +148,22 @@ input[type="range"] {
   .guide-ring { animation: none; }
   .guide-draw { animation: none; stroke-dashoffset: 0; }
 }
+
+/* Visites guidées : zoom sur la zone mise en avant et apparition de la bulle */
+.tour-zoom {
+  animation: tour-zoom 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes tour-zoom {
+  from { transform: scale(1.35); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.tour-tip {
+  animation: tour-tip 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) 0.08s both;
+}
+@keyframes tour-tip {
+  from { opacity: 0; translate: 0 6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-zoom, .tour-tip { animation: none; }
+}

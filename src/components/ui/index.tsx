@@ -112,11 +112,12 @@ export function Switch({ checked, onChange, label, id }: { checked: boolean; onC
 
 export function Tabs<T extends string>({ value, onChange, items, className }: { value: T; onChange: (v: T) => void; items: { value: T; label: React.ReactNode }[]; className?: string }) {
   return (
-    <div role="tablist" className={cn("scrollbar-none flex gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1", className)}>
+    <div role="tablist" className={cn("scrollbar-none flex max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-surface p-1", className)}>
       {items.map((it) => (
         <button
           key={it.value}
           role="tab"
+          data-tab={it.value}
           aria-selected={value === it.value}
           onClick={() => onChange(it.value)}
           className={cn(

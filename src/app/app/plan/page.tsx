@@ -16,7 +16,7 @@ export default function PlanPage() {
         title="Mon plan"
         subtitle={`Généré le ${fmt.date(data.plan!.createdAt.slice(0, 10), { day: "numeric", month: "long", year: "numeric" })} · moteur v${data.plan!.version}`}
         actions={
-          <Link href="/onboarding?edit=1" className={buttonVariants({ variant: "outline" })}>
+          <Link href="/onboarding?edit=1" data-tour="plan-update" className={buttonVariants({ variant: "outline" })}>
             <RefreshCcw /> Mettre à jour mes réponses
           </Link>
         }

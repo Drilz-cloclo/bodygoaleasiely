@@ -159,7 +159,7 @@ export function PlanReport({ plan, q, editable }: { plan: GeneratedPlan; q: Ques
       </div>
 
       {/* Énergie & macros */}
-      <Card>
+      <Card data-tour="plan-energy">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle>Énergie et macronutriments</CardTitle>
@@ -201,7 +201,7 @@ export function PlanReport({ plan, q, editable }: { plan: GeneratedPlan; q: Ques
       </Card>
 
       {/* Entraînement */}
-      <Card>
+      <Card data-tour="plan-program">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <CardTitle>Programme : {plan.training.splitName}</CardTitle>
@@ -225,7 +225,7 @@ export function PlanReport({ plan, q, editable }: { plan: GeneratedPlan; q: Ques
       </Card>
 
       {/* Hypothèses et limites */}
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div data-tour="plan-assumptions" className="grid gap-5 lg:grid-cols-2">
         <Card>
           <CardTitle className="flex items-center gap-2">
             <Info className="h-4 w-4 text-cyan" /> Hypothèses utilisées
