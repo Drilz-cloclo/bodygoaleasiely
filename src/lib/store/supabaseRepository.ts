@@ -230,7 +230,8 @@ export class SupabaseRepository implements Repository {
       const { error: rpcError } = await this.sb.rpc("delete_my_account");
       deleted = !rpcError;
     }
-    await this.sb.auth.signOut().catch(() => undefined);
+    // Le compte n'existe plus côté serveur : on efface seulement la session de cet appareil.
+    await this.sb.auth.signOut({ scope: "local" }).catch(() => undefined);
     if (!deleted) {
       throw new Error("Tes données ont été supprimées, mais l'identifiant de connexion n'a pas pu l'être automatiquement. Contacte le support pour finaliser.");
     }

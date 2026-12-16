@@ -129,6 +129,11 @@ function AuthInner() {
                   <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={tab === "signup" ? "new-password" : "current-password"} required minLength={tab === "signup" ? 8 : 1} />
                 </div>
                 {tab === "signup" && <Consents adult={adult} setAdult={setAdult} terms={terms} setTerms={setTerms} />}
+                {tab === "signup" && (
+                  <p className="text-[11px] text-subtle">
+                    Tu utilisais déjà l&apos;appli sans compte ? Crée-le depuis le même appareil et le même navigateur : ton programme et ton suivi seront récupérés.
+                  </p>
+                )}
                 {error && <p className="rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger" role="alert">{error}</p>}
                 <Button type="submit" className="w-full" size="lg" disabled={busy || (tab === "signup" && !canSignup)}>
                   {busy && <Loader2 className="animate-spin" />}
