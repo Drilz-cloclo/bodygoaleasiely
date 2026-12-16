@@ -125,10 +125,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(async () => {
     try {
       const u = await repo.getSessionUser();
-      setUser(u);
-      const c = await contentRepo.load(u?.id ?? null);
+      const [c, d] = await Promise.all([contentRepo.load(u?.id ?? null), u ? repo.load() : Promise.resolve(EMPTY_USER_DATA)]);
+      // Utilisateur et données publiés ensemble : sinon un écran voit l'utilisateur sans son programme
+      // et le renvoie à tort vers le questionnaire.
       setContent(c);
-      setData(u ? await repo.load() : EMPTY_USER_DATA);
+      setData(d);
+      setUser(u);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

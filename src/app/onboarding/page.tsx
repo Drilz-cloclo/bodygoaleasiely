@@ -12,6 +12,8 @@ import { readField, SCREENS, SECTIONS, writeField, type Draft, type Screen } fro
 import { ageFromBirthDate, validateQuestionnaire } from "@/lib/engine";
 import type { BodyFatMethod, Questionnaire } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { LocalImportCard } from "@/components/onboarding/LocalImportCard";
+import { localSnapshotFor, type LocalSnapshotSummary } from "@/lib/store/localImport";
 
 const DRAFT_KEY = "bge.onboarding.draft";
 const DEFAULTS: Draft = { sleepHours: 7, allergies: [], dislikes: [], motivations: [], injuries: [], medical: [] };
@@ -38,6 +40,12 @@ function Onboarding() {
   const [error, setError] = useState<string | null>(null);
   const [dir, setDir] = useState<1 | -1>(1);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Compte en ligne tout neuf + programme créé sur cet appareil avant les comptes : proposer de le récupérer.
+  const [localImport, setLocalImport] = useState<LocalSnapshotSummary | null>(null);
+  useEffect(() => {
+    if (!ready || !user || app.mode !== "supabase" || data.questionnaire || editMode) return;
+    setLocalImport(localSnapshotFor(user.id));
+  }, [ready, user, app.mode, data.questionnaire, editMode]);
 
   // Garde : il faut une session.
   useEffect(() => {
@@ -147,6 +155,18 @@ function Onboarding() {
       <div className="flex min-h-dvh items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted" />
       </div>
+    );
+  }
+
+  if (localImport) {
+    return (
+      <LocalImportCard
+        summary={localImport}
+        onDone={(imported) => {
+          setLocalImport(null);
+          if (imported) router.replace("/app");
+        }}
+      />
     );
   }
 

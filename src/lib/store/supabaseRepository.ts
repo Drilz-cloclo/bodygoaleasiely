@@ -212,12 +212,26 @@ export class SupabaseRepository implements Repository {
     if (files.data?.length) await this.sb.storage.from(BUCKET).remove(files.data.map((f) => `${user_id}/${f.name}`));
     const { error } = await this.sb.rpc("delete_my_data");
     if (error) throw new Error(error.message);
-    // Suppression du compte d'authentification : route serveur (clé service role)
+    // Suppression du compte d'authentification : route serveur (clé service role, résilie aussi un abonnement Stripe),
+    // sinon fonction SQL delete_my_account (l'utilisateur supprime son propre identifiant).
     const { data } = await this.sb.auth.getSession();
     clearLocalAppKeys(user_id);
-    const res = await fetch("/api/account/delete", { method: "POST", headers: { authorization: `Bearer ${data.session?.access_token ?? ""}` } });
-    await this.sb.auth.signOut();
-    if (!res.ok) {
+    let deleted = false;
+    try {
+      const status = (await fetch("/api/status").then((r) => r.json())) as { supabaseServer?: boolean };
+      if (status.supabaseServer) {
+        const res = await fetch("/api/account/delete", { method: "POST", headers: { authorization: `Bearer ${data.session?.access_token ?? ""}` } });
+        deleted = res.ok;
+      }
+    } catch {
+      /* hors ligne ou route indisponible : on tente la fonction SQL */
+    }
+    if (!deleted) {
+      const { error: rpcError } = await this.sb.rpc("delete_my_account");
+      deleted = !rpcError;
+    }
+    await this.sb.auth.signOut().catch(() => undefined);
+    if (!deleted) {
       throw new Error("Tes données ont été supprimées, mais l'identifiant de connexion n'a pas pu l'être automatiquement. Contacte le support pour finaliser.");
     }
   }
