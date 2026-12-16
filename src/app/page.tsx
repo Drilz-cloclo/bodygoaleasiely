@@ -65,6 +65,7 @@ export default function LandingPage() {
           <a href="#fonctionnalites" className="hover:text-fg">Fonctionnalités</a>
           <a href="#science" className="hover:text-fg">Science</a>
           <a href="#tarifs" className="hover:text-fg">Tarifs</a>
+          <Link href="/guide" className="hover:text-fg">Guide</Link>
         </nav>
         <div className="flex items-center gap-2">
           <Link href="/auth?mode=login" className={buttonVariants({ variant: "ghost", size: "sm" })}>
@@ -97,9 +98,9 @@ export default function LandingPage() {
             <Link href="/auth" className={buttonVariants({ size: "lg" })}>
               Créer mon plan gratuit <ArrowRight />
             </Link>
-            <a href="#methode" className={buttonVariants({ variant: "outline", size: "lg" })}>
-              Voir la méthode
-            </a>
+            <Link href="/guide" className={buttonVariants({ variant: "outline", size: "lg" })}>
+              Découvrir l&apos;appli en 3 min
+            </Link>
           </div>
           <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted">
             {["Questionnaire en 3 min", "Sans carte bancaire", "Données exportables et supprimables"].map((t) => (

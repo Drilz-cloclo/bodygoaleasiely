@@ -23,6 +23,7 @@ Les calculs viennent d'un **moteur algorithmique déterministe** fondé sur des 
 | Progrès (`/app/progress`) | Courbes, tour de taille, photos privées, comparateur avant/après, bilans hebdomadaire et mensuel |
 | Coach (`/app/coach`) | Coach IA fondé sur les données réelles ; en séance, charge exacte de la série suivante à partir de « 120 kg × 12 au développé couché guidé » ; séance du jour avec charges ; modifications de programme applicables d'un geste ; repli automatique sur l'analyse du moteur |
 | Objectifs (`/app/goals`) | Objectifs du jour, défis de la semaine, badges, niveaux, série avec joker, propositions d'allègement |
+| Guide (`/app/guide`, public : `/guide`) | Didacticiel de 3 minutes en 9 étapes : aperçus d'interface (marqués « Exemple »), forfait concerné par chaque option, bouton « Essayer » vers l'écran réel ; invitation sur l'accueil jusqu'à ce qu'il soit terminé |
 | Paramètres (`/app/settings`) | Profil, consentements, export JSON, suppression du compte, rappels, abonnement |
 | Administration (`/admin`) | Utilisateurs et forfaits, exercices, aliments, recettes, modèles et images, références, règles du moteur |
 

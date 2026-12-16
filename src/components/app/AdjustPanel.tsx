@@ -58,8 +58,8 @@ export function AdjustPanel() {
   const app = useApp();
   const { data, content, user, tier, mode } = app;
   const path = usePathname();
-  // Pendant une séance, la barre d'actions occupe le bas de l'écran : bouton masqué.
-  const hidden = path?.startsWith("/app/training/session") || path === "/app/coach";
+  // Pendant une séance (et dans le guide), la barre d'actions occupe le bas de l'écran : bouton masqué.
+  const hidden = path?.startsWith("/app/training/session") || path === "/app/coach" || path === "/app/guide";
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,6 +69,12 @@ export function AdjustPanel() {
   const snapshots = useRef(new Map<string, PlanSnapshot>());
   const listRef = useRef<HTMLDivElement>(null);
 
+  // Le guide peut ouvrir ce panneau (bouton « Essayer »).
+  useEffect(() => {
+    const onOpen = () => setOpen(true);
+    window.addEventListener("bge:open-adjust", onOpen);
+    return () => window.removeEventListener("bge:open-adjust", onOpen);
+  }, []);
   useEffect(() => {
     if (!storageKey) return;
     try {

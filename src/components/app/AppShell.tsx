@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bot, ChefHat, ClipboardList, Dumbbell, LayoutDashboard, Loader2, LogOut, Menu, Settings, Shield, Target, TrendingUp, X } from "lucide-react";
+import { Bot, ChefHat, ClipboardList, Compass, Dumbbell, LayoutDashboard, Loader2, LogOut, Menu, Settings, Shield, Target, TrendingUp, X } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { Badge, Button, useToast } from "@/components/ui";
 import { AdjustPanel } from "@/components/app/AdjustPanel";
@@ -21,6 +21,7 @@ const NAV = [
   { href: "/app/goals", label: "Objectifs", icon: Target },
   { href: "/app/plan", label: "Mon plan", icon: ClipboardList },
   { href: "/app/settings", label: "Paramètres", icon: Settings },
+  { href: "/app/guide", label: "Guide", icon: Compass },
 ];
 const MOBILE_MAIN = NAV.slice(0, 4);
 

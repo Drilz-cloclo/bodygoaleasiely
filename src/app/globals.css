@@ -126,3 +126,25 @@ input[type="range"] {
 .legal ul { list-style: disc; padding-left: 1.25rem; }
 .legal strong { color: var(--color-fg); font-weight: 600; }
 .legal a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Guide : minuteur de repos et courbe animés (aperçus d'interface) */
+.guide-ring {
+  stroke-dashoffset: 0;
+  animation: guide-ring 6s linear infinite;
+}
+@keyframes guide-ring {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: 125.6; }
+}
+.guide-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: guide-draw 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s forwards;
+}
+@keyframes guide-draw {
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-ring { animation: none; }
+  .guide-draw { animation: none; stroke-dashoffset: 0; }
+}

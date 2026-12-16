@@ -6,6 +6,7 @@ import { Activity, ArrowRight, Check, Dumbbell, Flame, Footprints, Moon, Plus, R
 import { Badge, Button, buttonVariants, Card, CardDescription, CardTitle, EmptyState, Progress, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/app/AppShell";
 import { FeatureGate } from "@/components/app/FeatureGate";
+import { GuideInvite } from "@/components/guide/GuideInvite";
 import { WeightChart } from "@/components/charts/WeightChart";
 import { CheckInDialog } from "@/components/progress/CheckInDialog";
 import { MACRO_COLORS } from "@/components/plan/MacroBar";
@@ -92,6 +93,7 @@ export default function DashboardPage() {
           </Button>
         }
       />
+      <GuideInvite />
 
       {insight.struggling && (
         <Card className="border-violet/30 bg-violet/[0.06]">
