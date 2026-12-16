@@ -10,13 +10,14 @@ import { MACRO_COLORS } from "@/components/plan/MacroBar";
 import { CustomFoodDialog, FoodPicker, foodSearch } from "@/components/nutrition/FoodPicker";
 import { MealCard, RecipeBody } from "@/components/nutrition/MealCard";
 import { FoodGuideView } from "@/components/nutrition/FoodGuide";
+import { WeekBalanceView } from "@/components/nutrition/WeekBalance";
 import { useApp } from "@/components/providers/AppProvider";
 import { dayTotals, foodLogTotals, isFoodAllowed, shoppingList } from "@/lib/engine";
 import { DAY_LABEL, DAY_SHORT, MEAL_LABEL } from "@/lib/labels";
 import type { Food, MealType, Recipe, RecipeIngredient } from "@/lib/types";
 import { cn, fmt, todayISO, uid } from "@/lib/utils";
 
-type Tab = "list" | "today" | "week" | "journal" | "foods" | "recipes" | "shopping";
+type Tab = "list" | "balance" | "today" | "week" | "journal" | "foods" | "recipes" | "shopping";
 
 export default function NutritionPage() {
   return (
@@ -44,6 +45,7 @@ function Nutrition() {
         onChange={setTab}
         items={[
           { value: "list", label: "Ma liste du jour" },
+          { value: "balance", label: "Équilibre semaine" },
           { value: "journal", label: "Journal" },
           { value: "today", label: "Idées de repas" },
           { value: "week", label: "Menus semaine" },
@@ -54,6 +56,7 @@ function Nutrition() {
         className="mb-5 w-full sm:w-fit"
       />
       {tab === "list" && <FoodGuideView />}
+      {tab === "balance" && <WeekBalanceView />}
       {tab === "today" && <DayMenu dayIndex={(new Date().getDay() + 6) % 7} date={todayISO()} />}
       {tab === "week" && (
         <FeatureGate feature="advanced_nutrition" title="Menus de la semaine">

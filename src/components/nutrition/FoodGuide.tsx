@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, Dumbbell, Moon, Plus, Search, Star } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, ChevronDown, Dumbbell, Moon, Plus, Scale, Search, Star } from "lucide-react";
 import { Badge, Button, Card, CardDescription, CardTitle, Input, useToast } from "@/components/ui";
 import { MACRO_COLORS } from "@/components/plan/MacroBar";
 import { useApp } from "@/components/providers/AppProvider";
@@ -9,7 +10,7 @@ import { calorieBounds, dailyFoodGuide, foodLogTotals, nextSession, portionsEate
 import type { MealType } from "@/lib/types";
 import { cn, fmt, todayISO } from "@/lib/utils";
 
-function mealForNow(d = new Date()): MealType {
+export function mealForNow(d = new Date()): MealType {
   const h = d.getHours();
   if (h < 10) return "breakfast";
   if (h < 15) return "lunch";
@@ -45,6 +46,14 @@ export function FoodGuideView() {
   const t = guide.targets;
   return (
     <div className="space-y-4">
+      {now.getDay() === 0 && (
+        <Link href="/app/nutrition?tab=balance" className="flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent/[0.06] p-3 text-sm transition hover:bg-accent/10">
+          <Scale className="h-4 w-4 shrink-0 text-accent" />
+          <span className="flex-1">
+            <span className="font-semibold">C&apos;est dimanche.</span> <span className="text-muted">Ta journée d&apos;équilibre de la semaine est prête : voir quoi manger.</span>
+          </span>
+        </Link>
+      )}
       <Card>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -124,7 +133,7 @@ export function FoodGuideView() {
   );
 }
 
-function GroupCard({ g, eaten, filter, onAdd }: { g: GroupGuide; eaten: number; filter: string; onAdd: (foodId: string, grams: number, name: string) => Promise<void> }) {
+export function GroupCard({ g, eaten, filter, onAdd }: { g: GroupGuide; eaten: number; filter: string; onAdd: (foodId: string, grams: number, name: string) => Promise<void> }) {
   const [all, setAll] = useState(false);
   const f = filter.trim().toLowerCase();
   const list = f ? g.foods.filter((x) => x.food.name.toLowerCase().includes(f)) : g.foods;

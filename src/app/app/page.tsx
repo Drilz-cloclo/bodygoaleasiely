@@ -7,6 +7,7 @@ import { Badge, Button, buttonVariants, Card, CardDescription, CardTitle, EmptyS
 import { PageHeader } from "@/components/app/AppShell";
 import { FeatureGate } from "@/components/app/FeatureGate";
 import { GuideInvite } from "@/components/guide/GuideInvite";
+import { WeekBalanceSundayCard } from "@/components/nutrition/WeekBalance";
 import { WeightChart } from "@/components/charts/WeightChart";
 import { CheckInDialog } from "@/components/progress/CheckInDialog";
 import { MACRO_COLORS } from "@/components/plan/MacroBar";
@@ -94,6 +95,7 @@ export default function DashboardPage() {
         }
       />
       <GuideInvite />
+      <WeekBalanceSundayCard />
 
       {insight.struggling && (
         <Card className="border-violet/30 bg-violet/[0.06]">

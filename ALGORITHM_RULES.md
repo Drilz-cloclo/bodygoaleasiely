@@ -215,6 +215,28 @@ Plutôt que des repas imposés, un nombre de **portions par groupe** et une gran
 - Chaque « + » ajoute la portion au journal ; le compteur de portions par groupe se met à jour.
 - Les menus restent disponibles dans « Idées de repas ».
 
+### Équilibre de la semaine (`weekBalance.ts`)
+
+Bilan du lundi au dimanche tiré du journal, et journée conseillée pour boucler la semaine (le dimanche, ou n'importe quel jour pour les jours restants).
+
+- **Jours comptés** : seuls les jours passés dont le journal atteint 40 % de la cible calorique. Un jour sans journal ou à moins de 40 % est
+  affiché « non noté » / « incomplet » et **exclu** : on ne suppose jamais qu'un jour vide = rien mangé. Moins de 2 jours comptés → pas de conseil
+  chiffré, seulement l'invitation à remplir le journal.
+- **Écart** = cible × jours comptés − consommé ; journée idéale = cible + écart ÷ jours restants (aujourd'hui compris). Statut « dans la cible »
+  si l'écart reste sous 4 % de la cible des jours comptés.
+- **Bornes de sécurité** (on ne rattrape jamais tout d'un coup) :
+  - calories entre max(plancher calorique, 85 % de la cible) et 115 % de la cible ;
+  - protéines entre 100 % et 130 % de la cible (jamais réduites pour compenser un excès) ;
+  - lipides entre max(80 % de la cible, 0,6 g/kg) et 125 % ; glucides recalculés avec les calories restantes (60 % à 140 %) ;
+  - fibres au moins la cible, jusqu'à 150 %.
+  Ce qui dépasse ces bornes est simplement laissé de côté, avec un message rassurant (« sans conséquence sur ta progression », « pas à compenser »).
+- **Antécédent de trouble du comportement alimentaire** : aucune compensation calorique, la journée conseillée reste la journée habituelle
+  (protéines au moins à la cible).
+- **Légumes et fruits** : manque cumulé des jours comptés → jusqu'à +2 portions de légumes et +1 fruit.
+- La journée conseillée est traduite en portions par groupe (`balanceDayGuide`, mêmes règles que la liste du jour), avec « + » vers le journal
+  et barres de ce qui a déjà été mangé aujourd'hui.
+- Accueil : carte « C'est dimanche : ta journée d'équilibre est prête » le dimanche quand au moins 2 jours sont comptés ; bannière dans la liste du jour.
+
 ## 11 bis. Ajustement instantané (`adjust.ts`)
 
 - La fenêtre « Ajuster » (toutes les pages de l'espace connecté) accepte une demande en français. Avec une clé d'API (forfaits

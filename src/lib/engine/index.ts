@@ -15,3 +15,4 @@ export * from "./rebuild";
 export * from "./foodGuide";
 export * from "./adjust";
 export * from "./coachTraining";
+export * from "./weekBalance";
