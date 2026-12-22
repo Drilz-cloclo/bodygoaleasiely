@@ -3,6 +3,7 @@ import { z } from "zod";
 import { askAdjustLlm } from "@/lib/services/adjustLLM";
 import { isLlmConfigured } from "@/lib/services/coachLLM";
 import { callerTier } from "@/lib/supabase/server";
+import { PAYWALL_ENABLED } from "@/lib/features";
 import { EXERCISES } from "@/data/exercises";
 import { FOODS } from "@/data/foods";
 
@@ -47,7 +48,7 @@ export async function POST(req: Request) {
   if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
     const user = await callerTier(req);
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
-    if (user.tier !== "elite" && user.tier !== "premium") return NextResponse.json({ fallback: true, reason: "tier", message: "L'ajustement par IA est inclus dans les forfaits Premium et Elite." }, { status: 200 });
+    if (PAYWALL_ENABLED && user.tier !== "elite" && user.tier !== "premium") return NextResponse.json({ fallback: true, reason: "tier", message: "L'ajustement par IA est inclus dans les forfaits Premium et Elite." }, { status: 200 });
     key = user.id;
   } else if (dailyCapReached()) {
     return NextResponse.json({ fallback: true, reason: "rate_limited", message: "Limite quotidienne de l'IA atteinte sur ce serveur." }, { status: 200 });

@@ -1,5 +1,7 @@
 "use client";
 
+import { effectiveTier } from "@/lib/features";
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type {
   FoodLogEntry,
@@ -163,7 +165,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     content,
     cfg,
     foodsById,
-    tier: data.profile?.tier ?? "free",
+    tier: effectiveTier(data.profile?.tier),
     error,
     repo,
     contentRepo,

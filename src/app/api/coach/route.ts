@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { askCoachLlm, isLlmConfigured } from "@/lib/services/coachLLM";
 import { callerTier } from "@/lib/supabase/server";
+import { PAYWALL_ENABLED } from "@/lib/features";
 import type { CoachContext } from "@/lib/engine/coach";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
   if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
     const user = await callerTier(req);
     if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
-    if (user.tier !== "elite") return NextResponse.json({ error: "Le coach IA est inclus dans le forfait Elite." }, { status: 403 });
+    if (PAYWALL_ENABLED && user.tier !== "elite") return NextResponse.json({ error: "Le coach IA est inclus dans le forfait Elite." }, { status: 403 });
     userKey = user.id;
   }
   if (rateLimited(userKey)) return NextResponse.json({ fallback: true, reason: "rate_limited", message: "Trop de questions en peu de temps : réessaie dans quelques minutes." }, { status: 429 });

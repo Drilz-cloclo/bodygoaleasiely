@@ -9,7 +9,7 @@ import { buttonVariants } from "@/components/ui/variants";
 import { PageHeader } from "@/components/app/AppShell";
 import { InstallApp } from "@/components/app/InstallApp";
 import { useApp } from "@/components/providers/AppProvider";
-import { TIER_INFO } from "@/lib/features";
+import { PAYWALL_ENABLED, TIER_INFO } from "@/lib/features";
 import { notificationsSupported, readReminders, writeReminders, type ReminderSettings } from "@/lib/services/reminders";
 import { getSupabase } from "@/lib/supabase/client";
 import { cn, downloadJson } from "@/lib/utils";
@@ -38,7 +38,7 @@ function Settings() {
 
   return (
     <div>
-      <PageHeader title="Paramètres" subtitle="Profil, confidentialité, rappels et abonnement." />
+      <PageHeader title="Paramètres" subtitle={PAYWALL_ENABLED ? "Profil, confidentialité, rappels et abonnement." : "Profil, confidentialité et rappels."} />
       <Tabs
         value={tab}
         onChange={(t) => {
@@ -49,14 +49,14 @@ function Settings() {
           { value: "profile", label: "Profil" },
           { value: "privacy", label: "Confidentialité" },
           { value: "reminders", label: "Rappels" },
-          { value: "subscription", label: "Abonnement" },
+          ...(PAYWALL_ENABLED ? [{ value: "subscription" as Tab, label: "Abonnement" }] : []),
         ]}
         className="mb-5"
       />
       {tab === "profile" && <ProfileTab />}
       {tab === "privacy" && <PrivacyTab />}
       {tab === "reminders" && <RemindersTab />}
-      {tab === "subscription" && <SubscriptionTab />}
+      {tab === "subscription" && (PAYWALL_ENABLED ? <SubscriptionTab /> : <ProfileTab />)}
     </div>
   );
 }

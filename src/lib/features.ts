@@ -1,5 +1,16 @@
 import type { Tier } from "./types";
 
+/**
+ * Forfaits payants : désactivés pendant le lancement. Tout le monde a alors l'accès complet (Elite),
+ * sans mention de prix ni d'abonnement. Pour les réactiver : NEXT_PUBLIC_PAYWALL=1 (Vercel), puis redéployer.
+ */
+export const PAYWALL_ENABLED = process.env.NEXT_PUBLIC_PAYWALL === "1";
+
+/** Forfait réellement appliqué : Elite pour tous tant que les forfaits payants sont désactivés. */
+export function effectiveTier(tier: Tier | undefined | null): Tier {
+  return PAYWALL_ENABLED ? (tier ?? "free") : "elite";
+}
+
 // Fonctionnalités par forfait. Modifier ce tableau suffit à changer la monétisation.
 export type Feature =
   | "questionnaire"
@@ -46,7 +57,7 @@ export const TIER_INFO: Record<Tier, { name: string; price: string; tagline: str
 };
 
 export function hasFeature(tier: Tier | undefined, feature: Feature): boolean {
-  return TIER_FEATURES[tier ?? "free"].includes(feature);
+  return TIER_FEATURES[effectiveTier(tier)].includes(feature);
 }
 
 export function requiredTier(feature: Feature): Tier {

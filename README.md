@@ -105,6 +105,13 @@ Le bucket `progress-photos` est privé ; chaque utilisateur n'accède qu'à son 
 - Sans configuration, le coach répond avec l'analyse du moteur à règles, clairement signalée comme telle, et la fenêtre « Ajuster »
   utilise l'analyseur de commandes local (gratuit, hors ligne).
 
+### Forfaits payants (désactivés pendant le lancement)
+
+- Par défaut, `PAYWALL_ENABLED` est faux (`src/lib/features.ts`) : tout le monde a l'accès complet (équivalent Elite), sans prix,
+  onglet Abonnement ni mention de forfait ; les routes IA ne vérifient pas le forfait.
+- Pour réactiver les forfaits : `NEXT_PUBLIC_PAYWALL=1` dans les variables Vercel, puis redéployer. Le forfait enregistré de chaque
+  compte (`profiles.tier`) est conservé et reprend effet.
+
 ### Stripe (facultatif)
 
 1. Créer deux prix récurrents mensuels (Premium, Elite) et renseigner `STRIPE_PRICE_PREMIUM`, `STRIPE_PRICE_ELITE`, `STRIPE_SECRET_KEY`.

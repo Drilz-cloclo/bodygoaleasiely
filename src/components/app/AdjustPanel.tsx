@@ -256,7 +256,7 @@ export function AdjustPanel() {
                   <Sparkles className="h-4 w-4 text-accent" /> Ajuster mon plan
                 </p>
                 <p className="text-[11px] text-muted">
-                  {useLlm ? "IA en langage naturel · appliqué instantanément" : llm === null ? "Connexion…" : aiAllowed ? "Analyse locale (IA non configurée sur ce serveur)" : "Commandes simples · IA avec Premium"}
+                  {useLlm ? "IA en langage naturel · appliqué instantanément" : llm === null ? "Connexion…" : "Moteur intégré · appliqué instantanément, annulable"}
                 </p>
               </div>
               <Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Fermer">

@@ -27,7 +27,7 @@ import {
 import { Mannequin } from "@/components/Mannequin";
 import { MacroBar } from "@/components/plan/MacroBar";
 import { Badge, Button, buttonVariants } from "@/components/ui";
-import { TIER_INFO } from "@/lib/features";
+import { PAYWALL_ENABLED, TIER_INFO } from "@/lib/features";
 import type { Tier } from "@/lib/types";
 import { startTour } from "@/components/tour/tours";
 import { cn } from "@/lib/utils";
@@ -375,7 +375,40 @@ function TiersMock() {
 
 /* ───────────── Étapes ───────────── */
 
+function AllIncludedMock() {
+  return (
+    <div className="rounded-2xl border border-accent/40 bg-accent/[0.06] p-4 glow-accent">
+      <p className="font-semibold">Accès complet · gratuit</p>
+      <ul className="mt-3 space-y-1.5 text-[12px] text-muted">
+        {["Programme, nutrition et suivi", "Ajustement instantané et séances en plus", "Coach, bilans, photos privées", "Objectifs, badges et classement"].map((p) => (
+          <li key={p} className="flex gap-2">
+            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" /> {p}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function buildSteps(mode: Mode, active: number): Step[] {
+  const steps = buildAllSteps(mode, active);
+  if (PAYWALL_ENABLED) return steps;
+  // Lancement : pas de forfaits payants, tout est inclus pour tout le monde.
+  return steps.map((s) =>
+    s.id === "tiers"
+      ? {
+          ...s,
+          kicker: "Accès",
+          title: "Tout est inclus, gratuitement",
+          pitch: "Pendant le lancement, toutes les fonctions sont ouvertes à tout le monde, sans carte bancaire : programme, nutrition, coach, photos, objectifs et classement.",
+          mock: <AllIncludedMock />,
+          cta: mode === "app" ? undefined : { label: "Créer mon plan gratuit", href: "/auth" },
+        }
+      : { ...s, tiers: [] },
+  );
+}
+
+function buildAllSteps(mode: Mode, active: number): Step[] {
   const app = mode === "app";
   return [
     {

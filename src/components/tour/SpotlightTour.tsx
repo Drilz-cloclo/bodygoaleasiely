@@ -1,5 +1,7 @@
 "use client";
 
+import { PAYWALL_ENABLED } from "@/lib/features";
+
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
@@ -270,7 +272,7 @@ function Spotlight({ active, onClose, onDisable }: { active: Active; onClose: (f
             <span className="text-[11px] font-medium tabular-nums text-subtle">
               {i + 1} / {steps.length}
             </span>
-            {step.tier && <Badge tone="violet">{step.tier}</Badge>}
+            {step.tier && PAYWALL_ENABLED && <Badge tone="violet">{step.tier}</Badge>}
           </div>
           <button type="button" onClick={() => onClose(false)} className="rounded-lg p-1 text-subtle hover:bg-surface-2 hover:text-fg" aria-label="Fermer la visite">
             <X className="h-4 w-4" />

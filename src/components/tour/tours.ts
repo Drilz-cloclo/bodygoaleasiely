@@ -8,6 +8,8 @@
  * une visite se lance dès qu'au moins une de ses zones est affichée.
  */
 
+import { PAYWALL_ENABLED } from "@/lib/features";
+
 export interface TourStep {
   target?: string | string[];
   title: string;
@@ -37,7 +39,7 @@ export const TOURS: Record<TourId, { label: string; steps: TourStep[] }> = {
       { target: nav("/app/guide"), title: "Guide", text: "Le didacticiel de 3 minutes, et ces visites, à revoir quand tu veux." },
       { target: ['[data-tour="nav-admin"]', '[data-tour="mnav-admin"]'], title: "Administration", text: "Réservé aux administrateurs : contenus, paramètres du moteur et utilisateurs." },
       { target: '[data-tour="adjust"]', title: "Ajuster", text: "Écris ce que tu veux changer (« pas le mardi », « plus de machines ») : programme et nutrition s'adaptent tout de suite." },
-      { target: ['[data-tour="nav-account"]', '[data-tour="tier-badge"]'], title: "Ton compte", text: "Ton forfait (Free, Premium ou Elite) et la synchronisation de tes données." },
+      { target: ['[data-tour="nav-account"]', '[data-tour="tier-badge"]'], title: "Ton compte", text: PAYWALL_ENABLED ? "Ton forfait (Free, Premium ou Elite) et la synchronisation de tes données." : "Ton profil, la synchronisation de tes données et la déconnexion." },
       { title: "Et dans chaque page ?", text: "Chaque page a sa mini-visite. Elle se lance à ta première visite, et le bouton « Visite » en haut de page la remontre." },
     ],
   },

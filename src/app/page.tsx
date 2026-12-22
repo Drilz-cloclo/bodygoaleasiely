@@ -19,7 +19,7 @@ import {
 import { Logo } from "@/components/brand/Logo";
 import { HeroVisual } from "@/components/landing/HeroVisual";
 import { buttonVariants } from "@/components/ui/variants";
-import { TIER_INFO } from "@/lib/features";
+import { PAYWALL_ENABLED, TIER_INFO } from "@/lib/features";
 import type { Tier } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -48,6 +48,21 @@ const FAQ = [
 ];
 
 const TIERS: Tier[] = ["free", "premium", "elite"];
+// Ce que l'application fait réellement aujourd'hui (sans promettre d'IA tant qu'aucune n'est branchée).
+const LAUNCH_PERKS = [
+  "Questionnaire et profil physique",
+  "Programme personnalisé, modifiable à tout moment",
+  "Calories, macros et liste d'aliments du jour",
+  "Ajustement instantané : écris ce que tu veux changer",
+  "Séances en plus : cardio, sport, rappel ciblé",
+  "Menus, recettes et liste de courses",
+  "Suivi du poids, des séances et des records",
+  "Recalibrage des calories selon ta progression",
+  "Coach : conseils et charge de la série suivante",
+  "Bilans de la semaine et du mois",
+  "Photos privées et comparateur avant / après",
+  "Objectifs, badges et classement d'assiduité",
+];
 
 export default function LandingPage() {
   return (
@@ -64,7 +79,7 @@ export default function LandingPage() {
           <a href="#methode" className="hover:text-fg">Méthode</a>
           <a href="#fonctionnalites" className="hover:text-fg">Fonctionnalités</a>
           <a href="#science" className="hover:text-fg">Science</a>
-          <a href="#tarifs" className="hover:text-fg">Tarifs</a>
+          <a href="#tarifs" className="hover:text-fg">{PAYWALL_ENABLED ? "Tarifs" : "Gratuit"}</a>
           <Link href="/guide" className="hover:text-fg">Guide</Link>
         </nav>
         <div className="flex items-center gap-2">
@@ -173,7 +188,28 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* ACCÈS GRATUIT (lancement) */}
+      {!PAYWALL_ENABLED && (
+        <section id="tarifs" className="relative z-10 mx-auto max-w-3xl scroll-mt-20 px-5 py-20">
+          <SectionTitle kicker="Accès" title="Tout est inclus, gratuitement" />
+          <div className="mt-10 rounded-3xl border border-accent/50 bg-surface p-6 glow-accent sm:p-8">
+            <p className="text-sm text-muted">Pendant le lancement, toutes les fonctionnalités sont ouvertes à tout le monde, sans carte bancaire.</p>
+            <ul className="mt-6 grid gap-2.5 text-sm sm:grid-cols-2">
+              {LAUNCH_PERKS.map((p) => (
+                <li key={p} className="flex gap-2">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-accent" /> <span className="text-muted">{p}</span>
+                </li>
+              ))}
+            </ul>
+            <Link href="/auth" className={cn(buttonVariants({ variant: "primary" }), "mt-8 w-full")}>
+              Créer mon plan gratuit
+            </Link>
+          </div>
+        </section>
+      )}
+
       {/* TARIFS */}
+      {PAYWALL_ENABLED && (
       <section id="tarifs" className="relative z-10 mx-auto max-w-6xl scroll-mt-20 px-5 py-20">
         <SectionTitle kicker="Tarifs" title="Commence gratuitement, évolue quand tu veux" />
         <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -204,6 +240,7 @@ export default function LandingPage() {
         </div>
         <p className="mt-4 text-center text-xs text-subtle">Sans engagement. Les forfaits payants se choisissent après la création de ton plan.</p>
       </section>
+      )}
 
       {/* FAQ */}
       <section className="relative z-10 mx-auto max-w-3xl px-5 py-20">

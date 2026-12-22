@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PAYWALL_ENABLED } from "@/lib/features";
 
 export const metadata: Metadata = { title: "Conditions d'utilisation — BodyGoalEasily" };
 
@@ -29,11 +30,17 @@ export default function TermsPage() {
       </ul>
 
       <h2>4. Forfaits et paiement</h2>
-      <p>
+      {!PAYWALL_ENABLED && (
+        <p>
+          Pendant la phase de lancement, l&apos;ensemble des fonctionnalités est accessible gratuitement, sans moyen de paiement. Si des forfaits
+          payants sont proposés plus tard, ils seront présentés clairement avant toute souscription, et rien ne sera facturé sans ton accord.
+        </p>
+      )}
+      {PAYWALL_ENABLED && <p>
         Le forfait Free est gratuit. Les forfaits Premium et Elite sont des abonnements mensuels sans engagement, résiliables à tout moment depuis
         Paramètres → Abonnement ; la résiliation prend effet à la fin de la période payée. Conformément au droit de la consommation, tu disposes
         d&apos;un droit de rétractation de 14 jours, sauf renonciation expresse en cas d&apos;accès immédiat au service.
-      </p>
+      </p>}
 
       <h2>5. Coach IA</h2>
       <p>Les réponses du coach sont générées automatiquement à partir de tes données. Elles peuvent contenir des erreurs et ne remplacent pas un professionnel.</p>

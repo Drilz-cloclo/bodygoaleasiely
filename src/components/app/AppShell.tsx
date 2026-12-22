@@ -10,7 +10,7 @@ import { AdjustPanel } from "@/components/app/AdjustPanel";
 import { TourButton, TourManager } from "@/components/tour/SpotlightTour";
 import { useApp } from "@/components/providers/AppProvider";
 import { useLeaderboardSync } from "@/components/leaderboard/sync";
-import { TIER_INFO } from "@/lib/features";
+import { PAYWALL_ENABLED, TIER_INFO } from "@/lib/features";
 import { cn, todayISO } from "@/lib/utils";
 import { readReminders, reminderDue, writeReminders } from "@/lib/services/reminders";
 
@@ -98,7 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div data-tour="nav-account" className="rounded-2xl border border-border bg-surface-2 p-3">
           <div className="flex items-center justify-between">
             <p className="truncate text-sm font-semibold">{data.profile?.displayName}</p>
-            <Badge tone={tier === "free" ? "neutral" : tier === "premium" ? "accent" : "violet"}>{TIER_INFO[tier].name}</Badge>
+            {PAYWALL_ENABLED && <Badge tone={tier === "free" ? "neutral" : tier === "premium" ? "accent" : "violet"}>{TIER_INFO[tier].name}</Badge>}
           </div>
           <p className="mt-0.5 text-[11px] text-subtle">{mode === "local" ? "Données sur cet appareil" : "Compte synchronisé"}</p>
           <Button variant="ghost" size="sm" className="mt-2 w-full justify-start px-2" onClick={logout}>
@@ -110,7 +110,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* En-tête mobile */}
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border/60 bg-bg/85 px-4 py-3 backdrop-blur-lg md:hidden">
         <Logo href="/app" />
-        <Badge data-tour="tier-badge" tone={tier === "free" ? "neutral" : tier === "premium" ? "accent" : "violet"}>{TIER_INFO[tier].name}</Badge>
+        {PAYWALL_ENABLED ? <Badge data-tour="tier-badge" tone={tier === "free" ? "neutral" : tier === "premium" ? "accent" : "violet"}>{TIER_INFO[tier].name}</Badge> : <span />}
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 md:px-8 md:pb-12 md:pt-8">{children}</main>

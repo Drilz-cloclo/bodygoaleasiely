@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         <li>Calculer ton plan (calories, macros, entraînement) et l&apos;ajuster selon ton suivi.</li>
         <li>Afficher tes statistiques, bilans et comparaisons.</li>
         <li>Si tu y participes, afficher ta place dans le classement d&apos;assiduité (consentement retirable à tout moment).</li>
-        <li>Répondre à tes questions via le coach (forfait Elite).</li>
+        <li>Répondre à tes questions via le coach IA.</li>
       </ul>
       <p>Aucune donnée n&apos;est vendue, ni utilisée pour de la publicité.</p>
 
@@ -47,7 +47,7 @@ export default function PrivacyPage() {
       <h2>Sous-traitants et services externes</h2>
       <ul>
         <li><strong>Supabase</strong> (base de données, authentification, stockage) en mode compte.</li>
-        <li><strong>Anthropic</strong> (coach IA, forfait Elite) : ta question et un résumé chiffré de ton suivi sont transmis au moment de la question. Aucune photo n&apos;est envoyée.</li>
+        <li><strong>Anthropic</strong> (coach IA et ajustement en langage naturel, si activés) : ta question et un résumé chiffré de ton suivi sont transmis au moment de la question. Aucune photo n&apos;est envoyée.</li>
         <li><strong>Open Food Facts</strong> (recherche d&apos;aliments) : seul le texte recherché est transmis, sans donnée personnelle.</li>
         <li><strong>Stripe</strong> (paiement, si activé) : gère les données de paiement ; elles ne transitent pas par nos serveurs.</li>
       </ul>
