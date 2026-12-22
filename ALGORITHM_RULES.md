@@ -90,6 +90,9 @@ L'application ne pose aucun diagnostic et oriente vers un professionnel de sant�
   (borne haute avec 65 % d'adhérence et 10 % de marge).
 - **Muscle** : années d'entraînement généralement nécessaires pour le physique visé, moins un crédit selon l'expérience
   (0 à 6 ans, plafonné par le niveau), × 1,15 après 40 ans, × 1,3 après 55 ans, × 1,1 à 1,3 si peu de séances.
+- **Séances en plus** : la fréquence effective = séances du programme + séances en plus récurrentes (full body = 1, rappel = 0,5,
+  cardio = 0 pour le muscle) ; elle alimente le facteur de fréquence (≤ 2 : × 1,3 ; < 3 : × 1,2 ; < 4 : × 1,1 ; < 5 : × 1 ; sinon × 0,95).
+  Côté perte de graisse, la dépense en plus agit via l'ajustement calorique (« garder mes calories » creuse le déficit, plafonné à 25 %).
 - Les deux phases se chevauchent partiellement. Faisabilité : réaliste (≤ 1 an), ambitieuse (≤ 3 ans), long terme (> 3 ans).
 - Notes systématiques : pas de promesse, génétique, physique de compétition, niveau très sec, cycle menstruel, âge.
 
@@ -268,8 +271,26 @@ Bilan du lundi au dimanche tiré du journal, et journée conseillée pour boucle
 - Une question qui est en fait une modification (« j'ai tout le temps faim », « plus de séance le mardi ») affiche les
   changements proposés et un bouton « Appliquer à mon programme ».
 
+### Séances en plus (`extraSessions`, `energy.ts`)
+
+- Types : rappel ciblé (`booster`, 1 à 3 groupes, gabarit court), cardio, full body (ponctuel). « Muscu en plus chaque semaine »
+  ajoute simplement une séance au programme (`daysPerWeek + 1`, 6 au maximum) pour que le split soit recalculé.
+- Dépense : MET net × facteur d'intensité (facile 0,75 ; modérée 1 ; soutenue 1,3) × 3,5 × poids / 200 × minutes × 0,95 pour le cardio
+  (MET nets : marche rapide 3,3 ; course 8 ; vélo, natation, rameur, sport 6 ; HIIT 7 ; elliptique 4) ; muscu : MET net musculation × 0,85.
+- Récurrentes : ajoutées à la dépense quotidienne moyenne (donc aux calories, surtout en glucides), au volume hebdomadaire
+  et à la fréquence du délai estimé. Hors rotation : elles ne décalent pas les séances du programme.
+- Ponctuelles (`once` = lundi de la semaine) : présentes uniquement cette semaine ; leur dépense est ajoutée à la cible de leur jour
+  dans l'équilibre de la semaine ; retirées automatiquement la semaine suivante.
+
 ## 12. Motivation sans culpabilisation (`gamification.ts`)
 
 XP : séance 50, journée de journal 10, objectif de pas 10, pesée 5, point du jour 5 ; niveaux progressifs. Série de jours actifs avec
 un joker par semaine. Défis hebdomadaires, badges. Après au moins une semaine de plan, si l'adhérence sur 14 jours est < 50 % ou sans
 séance depuis 9 jours, le coach propose d'alléger (moins de séances, séances de 30 min, objectif de pas réduit) au lieu de reprocher.
+
+### Classement d'assiduité (`leaderboard.ts`)
+
+Chacun est jugé sur SES objectifs, jamais sur son physique. Points de la semaine (lundi → aujourd'hui) : objectif du jour rempli +10,
+journée parfaite (tous les objectifs du jour) +15, défi de la semaine terminé +50, série active +2 par jour (30 maximum). Ligues :
+Bronze 0, Argent 120, Or 250, Platine 400, Diamant 520. Tri par points (puis série, puis XP), ou par série, ou par niveau ; une ligne
+d'une semaine passée compte 0 point. Les séances en plus comptent comme des séances distinctes, même le jour d'une séance du programme.

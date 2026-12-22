@@ -18,6 +18,7 @@ export default function PrivacyPage() {
         <li><strong>Profil physique et santé :</strong> âge, sexe, taille, poids, mensurations, estimation de masse grasse, contraintes médicales et blessures déclarées.</li>
         <li><strong>Suivi :</strong> séances, charges, journal alimentaire, pas, sommeil, ressenti.</li>
         <li><strong>Photos de progression :</strong> uniquement si tu y consens expressément.</li>
+        <li><strong>Classement (facultatif) :</strong> si tu le rejoins, ton pseudonyme, ton avatar et des compteurs (points de la semaine, objectifs remplis, séances, série, niveau, badges) sont visibles par les autres utilisateurs connectés. Jamais ton nom, ton e-mail, ton poids, tes mesures, tes photos ni tes informations de santé. Quitter le classement supprime ces informations.</li>
       </ul>
 
       <h2>Base légale</h2>
@@ -31,6 +32,7 @@ export default function PrivacyPage() {
       <ul>
         <li>Calculer ton plan (calories, macros, entraînement) et l&apos;ajuster selon ton suivi.</li>
         <li>Afficher tes statistiques, bilans et comparaisons.</li>
+        <li>Si tu y participes, afficher ta place dans le classement d&apos;assiduité (consentement retirable à tout moment).</li>
         <li>Répondre à tes questions via le coach (forfait Elite).</li>
       </ul>
       <p>Aucune donnée n&apos;est vendue, ni utilisée pour de la publicité.</p>

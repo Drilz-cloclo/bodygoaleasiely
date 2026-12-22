@@ -5,7 +5,9 @@ import { Beef, CalendarCheck, Crown, Dumbbell, Flame, Footprints, Medal, Noteboo
 import { Badge, Card, CardDescription, CardTitle, Progress, useToast } from "@/components/ui";
 import { PageHeader } from "@/components/app/AppShell";
 import { useApp } from "@/components/providers/AppProvider";
-import { badges, computeXp, dailyGoals, levelFromXp, motivationInsight, personalizedMessage, streak, weeklyChallenges } from "@/lib/engine";
+import { useWeeklyScore } from "@/components/leaderboard/sync";
+import Link from "next/link";
+import { POINTS, leagueFor, badges, computeXp, dailyGoals, levelFromXp, motivationInsight, personalizedMessage, streak, weeklyChallenges } from "@/lib/engine";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -27,6 +29,8 @@ export default function GoalsPage() {
   const challenges = weeklyChallenges(a, plan, q, foodsById, now);
   const bs = badges(a, plan, foodsById, now);
   const insight = motivationInsight(a, plan, q, now);
+  const score = useWeeklyScore();
+  const lg = leagueFor(score?.points ?? 0);
 
   async function applyProposal(id: string) {
     if (id === "fewer_days") await app.updateQuestionnaire({ ...q, daysPerWeek: Math.max(2, q.daysPerWeek - 1) as typeof q.daysPerWeek });
@@ -39,6 +43,18 @@ export default function GoalsPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="Objectifs" subtitle={personalizedMessage(q, q.coachTone, now.getHours())} />
+      {score && (
+        <Link href="/app/leaderboard" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-accent/25 bg-accent/[0.06] px-4 py-3 transition hover:border-accent/50">
+          <span className="flex items-center gap-3">
+            <Trophy className="h-5 w-5 text-[#f5c542]" />
+            <span>
+              <span className="block text-sm font-semibold">{score.points} points cette semaine · ligue {lg.league.name} {lg.league.emoji}</span>
+              <span className="block text-[11px] text-muted">{lg.next ? `Encore ${lg.toNext} pts pour la ligue ${lg.next.name}. ` : ""}Chaque objectif rempli te fait grimper au classement.</span>
+            </span>
+          </span>
+          <span className="text-xs font-semibold text-accent">Voir le classement →</span>
+        </Link>
+      )}
       <div className="grid gap-4 md:grid-cols-3">
         <Card data-tour="goals-level">
           <p className="text-xs text-muted">Niveau</p>
@@ -74,7 +90,10 @@ export default function GoalsPage() {
             {goals.map((g) => (
               <li key={g.id} className="flex items-center justify-between rounded-xl bg-surface-2 px-3 py-2.5 text-sm">
                 <span className={cn(g.done && "text-muted line-through")}>{g.label}</span>
-                {g.done ? <Badge tone="success">Fait</Badge> : <Badge>{g.detail ?? "À faire"}</Badge>}
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {g.done ? <Badge tone="success">Fait</Badge> : <Badge>{g.detail ?? "À faire"}</Badge>}
+                  <span className={cn("w-12 text-right text-[11px] font-semibold tabular-nums", g.done ? "text-success" : "text-accent")}>+{POINTS.dailyGoal} pts</span>
+                </span>
               </li>
             ))}
           </ul>
@@ -87,7 +106,9 @@ export default function GoalsPage() {
               <li key={c.id}>
                 <div className="flex justify-between text-sm">
                   <span>{c.title}</span>
-                  <span className="tabular-nums text-muted">{Math.min(c.current, c.target)} / {c.target}</span>
+                  <span className="tabular-nums text-muted">
+                    {Math.min(c.current, c.target)} / {c.target} · <span className={c.current >= c.target ? "text-success" : "text-accent"}>+{POINTS.challenge} pts</span>
+                  </span>
                 </div>
                 <p className="text-[11px] text-subtle">{c.description}</p>
                 <Progress value={(c.current / c.target) * 100} className="mt-1.5 h-1.5" barClassName={c.current >= c.target ? "bg-success" : undefined} />

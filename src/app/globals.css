@@ -167,3 +167,29 @@ input[type="range"] {
 @media (prefers-reduced-motion: reduce) {
   .tour-zoom, .tour-tip { animation: none; }
 }
+
+/* Célébration (classement) : confettis légers, désactivés si l'utilisateur réduit les animations */
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--dx, 0), 105vh, 0) rotate(var(--rot, 540deg)); opacity: 0.9; }
+}
+.confetti-piece {
+  position: fixed;
+  top: 0;
+  z-index: 60;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: confetti-fall var(--dur, 2.6s) cubic-bezier(0.25, 0.6, 0.4, 1) var(--delay, 0s) forwards;
+}
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+.pop-in { animation: pop-in 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .confetti-piece { display: none; }
+  .pop-in { animation: none; }
+}

@@ -15,7 +15,7 @@ export interface TourStep {
   tier?: "Premium" | "Elite";
 }
 
-export type TourId = "nav" | "dashboard" | "training" | "session" | "nutrition" | "progress" | "coach" | "goals" | "plan" | "settings";
+export type TourId = "nav" | "dashboard" | "training" | "session" | "nutrition" | "progress" | "coach" | "goals" | "leaderboard" | "plan" | "settings";
 
 const nav = (href: string) => [`[data-tour="nav-${href}"]`, `[data-tour="mnav-${href}"]`, `[data-tour="mnav-more"]`];
 const tab = (v: string) => `[data-tab="${v}"]`;
@@ -31,6 +31,7 @@ export const TOURS: Record<TourId, { label: string; steps: TourStep[] }> = {
       { target: nav("/app/progress"), title: "Progrès", text: "Courbes de poids et de tour de taille, photos privées avant / après, bilans de la semaine et du mois." },
       { target: nav("/app/coach"), title: "Coach", text: "Pose tes questions, il répond avec tes données. Donne-lui ta dernière série : il te dit la charge suivante." },
       { target: nav("/app/goals"), title: "Objectifs", text: "Objectifs du jour, défis de la semaine, badges et série de jours actifs." },
+      { target: nav("/app/leaderboard"), title: "Classement", text: "Gagne des points en remplissant tes objectifs et compare ta régularité aux autres, sous pseudonyme." },
       { target: nav("/app/plan"), title: "Mon plan", text: "Ton bilan complet : calories, macros, programme, hypothèses. Tu peux y refaire le questionnaire." },
       { target: nav("/app/settings"), title: "Paramètres", text: "Profil, rappel quotidien, abonnement, export et suppression de tes données." },
       { target: nav("/app/guide"), title: "Guide", text: "Le didacticiel de 3 minutes, et ces visites, à revoir quand tu veux." },
@@ -125,6 +126,15 @@ export const TOURS: Record<TourId, { label: string; steps: TourStep[] }> = {
       { target: '[data-tour="goals-badges"]', title: "Badges", text: "À débloquer au fil de tes progrès." },
     ],
   },
+  leaderboard: {
+    label: "Visite du classement",
+    steps: [
+      { target: '[data-tour="lb-hero"]', title: "Ton score de la semaine", text: "Tes points, ta ligue (Bronze → Diamant) et combien il t'en manque pour dépasser la personne devant toi." },
+      { target: '[data-tour="lb-join"]', title: "Rejoindre", text: "Sous pseudonyme : seuls tes points et compteurs sont visibles, jamais ton poids ni tes photos." },
+      { target: '[data-tour="lb-earn"]', title: "Gagner des points", text: "Chaque objectif du jour rempli rapporte des points. Touche-en un pour aller le remplir." },
+      { target: ['[data-tour="lb-podium"]', '[data-tour="lb-board"]'], title: "Le classement", text: "Par points de la semaine, par série ou par niveau. Remise à zéro chaque lundi." },
+    ],
+  },
   plan: {
     label: "Visite du plan",
     steps: [
@@ -155,6 +165,7 @@ export function tourIdForPath(path: string): TourId | null {
     ["/app/progress", "progress"],
     ["/app/coach", "coach"],
     ["/app/goals", "goals"],
+    ["/app/leaderboard", "leaderboard"],
     ["/app/plan", "plan"],
     ["/app/settings", "settings"],
   ];

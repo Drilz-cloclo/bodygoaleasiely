@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bot, ChefHat, ClipboardList, Compass, Dumbbell, LayoutDashboard, Loader2, LogOut, Menu, Settings, Shield, Target, TrendingUp, X } from "lucide-react";
+import { Bot, ChefHat, ClipboardList, Compass, Dumbbell, LayoutDashboard, Loader2, LogOut, Menu, Settings, Shield, Target, TrendingUp, Trophy, X } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { Badge, Button, useToast } from "@/components/ui";
 import { AdjustPanel } from "@/components/app/AdjustPanel";
 import { TourButton, TourManager } from "@/components/tour/SpotlightTour";
 import { useApp } from "@/components/providers/AppProvider";
+import { useLeaderboardSync } from "@/components/leaderboard/sync";
 import { TIER_INFO } from "@/lib/features";
 import { cn, todayISO } from "@/lib/utils";
 import { readReminders, reminderDue, writeReminders } from "@/lib/services/reminders";
@@ -20,6 +21,7 @@ const NAV = [
   { href: "/app/progress", label: "Progrès", icon: TrendingUp },
   { href: "/app/coach", label: "Coach", icon: Bot },
   { href: "/app/goals", label: "Objectifs", icon: Target },
+  { href: "/app/leaderboard", label: "Classement", icon: Trophy },
   { href: "/app/plan", label: "Mon plan", icon: ClipboardList },
   { href: "/app/settings", label: "Paramètres", icon: Settings },
   { href: "/app/guide", label: "Guide", icon: Compass },
@@ -52,6 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [more, setMore] = useState(false);
   useEffect(() => setMore(false), [path]);
   useDailyReminder();
+  useLeaderboardSync();
 
   if (!ok) {
     return (

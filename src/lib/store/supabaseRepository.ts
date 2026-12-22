@@ -204,12 +204,14 @@ export class SupabaseRepository implements Repository {
   async exportAll() {
     const data = await this.load();
     const user = await this.getSessionUser();
-    return { exportedAt: new Date().toISOString(), mode: "supabase", user, ...data, photos: data.photos.map(({ url: _url, ...p }) => ({ ...p, note: "Fichier disponible dans votre espace de stockage privé" })) };
+    const leaderboard = user ? (await this.sb.from("leaderboard_entries").select("*").eq("user_id", user.id).maybeSingle()).data : null;
+    return { exportedAt: new Date().toISOString(), mode: "supabase", user, leaderboard, ...data, photos: data.photos.map(({ url: _url, ...p }) => ({ ...p, note: "Fichier disponible dans votre espace de stockage privé" })) };
   }
   async deleteAccount() {
     const user_id = await this.userId();
     const files = await this.sb.storage.from(BUCKET).list(user_id);
     if (files.data?.length) await this.sb.storage.from(BUCKET).remove(files.data.map((f) => `${user_id}/${f.name}`));
+    await this.sb.from("leaderboard_entries").delete().eq("user_id", user_id);
     const { error } = await this.sb.rpc("delete_my_data");
     if (error) throw new Error(error.message);
     // Suppression du compte d'authentification : route serveur (clé service role, résilie aussi un abonnement Stripe),
