@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 import { Check, Loader2, Send, Sparkles, Undo2, X } from "lucide-react";
 import { Badge, Button, Textarea } from "@/components/ui";
 import { useApp, type PlanSnapshot } from "@/components/providers/AppProvider";
-import { adjustContextSummary, applyAdjustments, calorieBounds, draftPer100, macroAdvice, GROUP_MUSCLES, mealForHour, MUSCLE_GROUP_FR, parseCommand, parseFoodLog, type AdjustAction } from "@/lib/engine";
+import { adjustContextSummary, answerQuestion, applyAdjustments, calorieBounds, clarify, openMenu, type Ask, type MenuId, draftPer100, macroAdvice, GROUP_MUSCLES, mealForHour, MUSCLE_GROUP_FR, parseCommand, parseFoodLog, type AdjustAction } from "@/lib/engine";
 import { FoodLogCard, type FoodLogMsg } from "@/components/app/FoodLogCard";
+import { AskBlock } from "@/components/app/AskBlock";
 import type { MuscleGroup } from "@/lib/types";
 import { EXERCISES } from "@/data/exercises";
 import { FOODS } from "@/data/foods";
@@ -25,32 +26,18 @@ interface Msg {
   undo?: boolean;
   undone?: boolean;
   food?: FoodLogMsg;
+  ask?: Ask;
 }
 
-const SUGGESTIONS = [
-  "J'ai mangé 150 g de riz et 200 g de poulet ce midi",
-  "Les jambes c'est mon point fort, mes points faibles : dos et pecs",
-  "Je fais du foot le mardi",
-  "C'est trop dur en ce moment",
-  "Je veux sécher pour l'été",
-  "Je préfère pecs-biceps / dos-triceps / jambes / épaules avec abdos à chaque séance",
-  "Mes jours de salle changent chaque semaine",
-  "Je peux y aller lundi, mercredi et samedi",
-  "Je préfère les machines",
-  "Je n'aime pas le brocoli ni le saumon",
-  "Séances de 45 min",
-  "J'ai tout le temps faim",
+const CATEGORIES: { label: string; menu: MenuId }[] = [
+  { label: "🏋️ Programme", menu: "program" },
+  { label: "🥗 Nutrition", menu: "nutrition" },
+  { label: "👤 Profil", menu: "profile" },
+  { label: "🍽️ Repas", menu: "meal" },
+  { label: "❓ Questions", menu: "questions" },
 ];
 
-const NOT_UNDERSTOOD = `Je n'ai pas compris quoi changer : rien n'a été modifié. Dis-le avec un réglage précis, par exemple :
-• Planning : « 4 séances par semaine », « pas le mardi », « rajoute une séance », « séances de 45 min »
-• Objectif et niveau : « je veux sécher », « prise de masse », « c'est trop dur », « programme plus intense »
-• Muscles : « mes bras sont trop petits », « les jambes c'est mon point fort », « PPL », « abdos à chaque séance »
-• Cardio et sport : « plus de cardio », « je fais du foot le mardi », « 20 min de course le dimanche »
-• Exercices : « je n'aime pas le squat », « plus de machines », « je n'ai pas de matériel »
-• Nutrition : « j'ai tout le temps faim », « je ne mange pas de viande », « je n'aime pas le thon », « 3 repas par jour »
-• Douleurs : « mon épaule me fait mal »
-• Repas à noter : « j'ai mangé 150 g de riz et 2 œufs ce midi » (tu peux coller les valeurs de l'étiquette)`;
+const NOT_UNDERSTOOD = `Je n'ai pas compris quoi changer : rien n'a été modifié. Choisis un thème, je te guide pas à pas (ou reformule avec une valeur, par ex. « 4 séances par semaine », « je pèse 78 kg », « 277 g de glucides »).`;
 
 const FOOD_HELP = `Dis-moi ce que tu as mangé avec la quantité, par exemple « j'ai mangé 150 g de riz et 2 œufs ce midi ». Tu peux ajouter les valeurs de l'étiquette (« 149 kcal, 11 g de lipides… pour 100 g » ou « en tout »).`;
 
@@ -196,6 +183,13 @@ export function AdjustPanel() {
       }
       return;
     }
+    // Question sur le plan (« c'est quoi ma séance de demain ? ») : réponse directe, rien n'est modifié.
+    const answer = answerQuestion(text, assistantState());
+    if (answer) {
+      setMsgs((m) => [...m, { id: uid(), role: "assistant", content: answer.text, ask: answer.ask }]);
+      setBusy(false);
+      return;
+    }
     const snap: PlanSnapshot = { questionnaire: q, plan, planValidated: data.planValidated, calorieOverride: data.calorieOverride, exerciseSwaps: data.exerciseSwaps, mealPlan: data.mealPlan };
     const ctx = { exercises: content.exercises, foods: content.foods, program: plan.training, currentCalories: plan.nutrition.calories, currentMacros: { proteinG: plan.nutrition.proteinG, carbsG: plan.nutrition.carbsG, fatG: plan.nutrition.fatG } };
     let reply = "";
@@ -216,8 +210,10 @@ export function AdjustPanel() {
         const parsed = parseCommand(text, { ...ctx, questionnaire: q });
         actions = parsed.actions;
         if (!parsed.understood) {
-          // Rien d'exploitable : on le dit franchement plutôt que de faire semblant d'avoir ajusté.
-          setMsgs((m) => [...m, { id: uid(), role: "assistant", content: NOT_UNDERSTOOD, source: "rules", note }]);
+          // Sujet reconnu sans valeur : relance avec des choix. Sinon, on le dit franchement et on guide.
+          const c = clarify(text, { q, plan, exercises: content.exercises });
+          if (c) setMsgs((m) => [...m, { id: uid(), role: "assistant", content: `Je m'en occupe. ${c.text}`, ask: c.ask, note }]);
+          else setMsgs((m) => [...m, { id: uid(), role: "assistant", content: NOT_UNDERSTOOD, source: "rules", note, ask: openMenu("main", { q, plan, exercises: content.exercises }).ask }]);
           return;
         }
       }
@@ -271,9 +267,22 @@ export function AdjustPanel() {
         }
         if (result.calories !== undefined && result.calories !== null && next.nutrition.calories !== result.calories)
           result.changes.push(`Calories ajustées à ${next.nutrition.calories} kcal pour rester dans les limites de sécurité.`);
+        // Pesée : ajoutée aussi au suivi du jour.
+        const w = actions.find((a) => a.type === "set_profile" && a.text === "weightKg");
+        if (w && typeof w.number === "number" && next) await app.logProgress({ ...(data.progress.find((p) => p.date === todayISO()) ?? {}), date: todayISO(), weightKg: Math.round(w.number * 10) / 10 }).catch(() => undefined);
         const id = uid();
         snapshots.current.set(id, snap);
-        setMsgs((m) => [...m, { id, role: "assistant", content: reply || "C'est fait, ton plan est à jour :", changes: result.changes, ignored: result.ignored, source, note, undo: true }]);
+        const training = actions.some((a) => TRAINING_ACTIONS.has(a.type));
+        const nutrition = actions.some((a) => /calor|macro|diet|allerg|meals|foods/.test(a.type));
+        const follow: Ask = {
+          kind: "choices",
+          choices: [
+            ...(training ? [{ label: "Voir mon programme", href: "/app/training" }] : []),
+            ...(nutrition ? [{ label: "Voir ma nutrition", href: "/app/nutrition" }] : []),
+            { label: "Autre réglage", menu: training ? "program" : nutrition ? "nutrition" : "main" },
+          ],
+        };
+        setMsgs((m) => [...m, { id, role: "assistant", content: reply || "C'est fait, ton plan est à jour :", changes: result.changes, ignored: result.ignored, source, note, undo: true, ask: follow }]);
       } else {
         setMsgs((m) => [
           ...m,
@@ -285,6 +294,14 @@ export function AdjustPanel() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function assistantState() {
+    return { q, plan, foodLogs: data.foodLogs, foodsById: app.foodsById, foods: content.foods, exercises: content.exercises, now: new Date(), minKcal: calorieBounds(q, plan, app.cfg).min };
+  }
+  function showMenu(id: MenuId) {
+    const r = openMenu(id, { q, plan, exercises: content.exercises });
+    setMsgs((m) => [...m, { id: uid(), role: "assistant", content: r.text, ask: r.ask }]);
   }
 
   const setFood = (id: string, food: FoodLogMsg) => setMsgs((m) => m.map((x) => (x.id === id ? { ...x, food } : x)));
@@ -358,7 +375,7 @@ export function AdjustPanel() {
                   <Sparkles className="h-4 w-4 text-accent" /> Ajuster mon plan
                 </p>
                 <p className="text-[11px] text-muted">
-                  {useLlm ? "IA en langage naturel · appliqué instantanément" : llm === null ? "Connexion…" : "Moteur intégré · appliqué instantanément, annulable"}
+                  {useLlm ? "IA en langage naturel · appliqué instantanément" : llm === null ? "Connexion…" : "Programme, nutrition, profil, repas et questions"}
                 </p>
               </div>
               <Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="Fermer">
@@ -369,7 +386,8 @@ export function AdjustPanel() {
             <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
               {msgs.length === 0 && (
                 <div className="text-sm text-muted">
-                  <p>Dis-moi ce qui ne te convient pas : jours, durée, machines, exercices, aliments, faim, douleurs… Je modifie ton programme et ta nutrition tout de suite, et tu peux annuler.</p>
+                  <p>Je modifie ton programme, ta nutrition et ton profil tout de suite (annulable), je note tes repas et je réponds à tes questions sur ton plan.</p>
+                  <p className="mt-2">Écris librement (« je ne peux pas le jeudi », « je pèse 78 kg », « c&apos;est quoi ma séance de demain ? ») ou choisis un thème en bas.</p>
                   <p className="mt-2">Tu peux aussi noter un repas : « j&apos;ai mangé 150 g de riz et 2 œufs ce midi », avec les valeurs de l&apos;étiquette si tu les as.</p>
                 </div>
               )}
@@ -395,6 +413,7 @@ export function AdjustPanel() {
                         onNavigate={() => setOpen(false)}
                       />
                     )}
+                    {m.ask && <AskBlock ask={m.ask} disabled={busy} onSend={(t) => void send(t)} onMenu={showMenu} onNavigate={() => setOpen(false)} />}
                     {m.ignored && m.ignored.length > 0 && <p className="mt-2 text-[11px] text-amber">{m.ignored.join(" ")}</p>}
                     {m.note && <p className="mt-2 text-[11px] text-subtle">{m.note}</p>}
                     <div className="mt-2 flex items-center gap-2">
@@ -417,15 +436,13 @@ export function AdjustPanel() {
             </div>
 
             <div className="border-t border-border p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:pb-3">
-              {msgs.length < 2 && (
-                <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
-                  {SUGGESTIONS.map((s) => (
-                    <button key={s} type="button" onClick={() => send(s)} disabled={busy} className="shrink-0 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-muted transition hover:border-accent/50 hover:text-fg">
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
+                {CATEGORIES.map((c) => (
+                  <button key={c.menu} type="button" onClick={() => showMenu(c.menu)} disabled={busy} className="shrink-0 rounded-full border border-border bg-surface-2 px-3 py-1.5 text-xs text-muted transition hover:border-accent/50 hover:text-fg">
+                    {c.label}
+                  </button>
+                ))}
+              </div>
               <form
                 className="flex items-end gap-2"
                 onSubmit={(e) => {
@@ -443,7 +460,7 @@ export function AdjustPanel() {
                     }
                   }}
                   rows={2}
-                  placeholder="Ex. je ne peux pas le jeudi, et plus de machines pour le dos"
+                  placeholder="Écris ta demande ou ta question…"
                   aria-label="Ta demande d'ajustement"
                   className="min-h-0 flex-1 resize-none"
                 />

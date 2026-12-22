@@ -1,4 +1,4 @@
-import type { Allergen, CardioType, Diet, EquipmentPref, Exercise, ExtraSession, Food, Goal, InjuryArea, Level, MuscleGroup, Questionnaire, TrainingLocation, TrainingProgram } from "@/lib/types";
+import type { Allergen, Budget, CardioType, DailyActivity, Diet, EquipmentPref, Exercise, ExtraSession, Food, Goal, InjuryArea, JobType, Level, MuscleGroup, Questionnaire, TrainingLocation, TrainingProgram } from "@/lib/types";
 import { CARDIO_FR, weekMondayISO } from "./energy";
 import { MUSCLE_GROUPS, SPLIT_CATALOG, WEEK_LAYOUT, exerciseGroup, groupList, normalizeDays } from "./training";
 
@@ -42,6 +42,7 @@ export const ACTION_TYPES = [
   "set_macro",
   "adjust_macro",
   "reset_macros",
+  "set_profile",
   "add_note",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
@@ -90,6 +91,17 @@ const PREF_FR: Record<EquipmentPref, string> = { machines: "machines guidées et
 const GOALS: Goal[] = ["muscle_gain", "fat_loss", "recomposition", "strength", "endurance"];
 const MACRO_KEY = { protein: "proteinG", carbs: "carbsG", fat: "fatG" } as const;
 const MACRO_FR = { protein: "Protéines", carbs: "Glucides", fat: "Lipides" } as const;
+const ACTIVITY_FR: Record<DailyActivity, string> = { very_sedentary: "très sédentaire", low: "peu actif", moderate: "modérément actif", very_active: "très actif" };
+const JOB_FR: Record<JobType, string> = { sedentary: "travail assis", standing: "travail debout", physical: "travail physique" };
+const BUDGET_FR: Record<Budget, string> = { low: "petit budget", medium: "budget moyen", flexible: "budget flexible" };
+const PROFILE_ENUMS: Record<string, readonly string[]> = {
+  dailyActivity: ["very_sedentary", "low", "moderate", "very_active"],
+  jobType: ["sedentary", "standing", "physical"],
+  budget: ["low", "medium", "flexible"],
+  cooking: ["quick", "elaborate"],
+  variety: ["repeat", "vary"],
+  coachTone: ["encouraging", "demanding"],
+};
 const GOAL_FR: Record<Goal, string> = { muscle_gain: "prise de muscle", fat_loss: "perte de graisse", recomposition: "recomposition", strength: "force", endurance: "endurance" };
 const MINUTES = [30, 45, 60, 90] as const;
 const EXTRA_MINUTES = [20, 30, 45, 60, 90] as const;
@@ -331,6 +343,46 @@ export function applyAdjustments(q0: Questionnaire, actions: AdjustAction[], ctx
       }
       case "reset_macros":
         break;
+      case "set_profile": {
+        const field = a.text ?? "";
+        if (field === "weightKg" || field === "heightCm" || field === "sleepHours") {
+          const [lo, hi] = field === "weightKg" ? [35, 250] : field === "heightCm" ? [130, 220] : [3, 12];
+          if (typeof a.number !== "number" || a.number < lo || a.number > hi) {
+            ignored.push(field === "weightKg" ? "Poids non pris en compte : indique-le en kilos (ex. « je pèse 78 kg »)." : field === "heightCm" ? "Taille non prise en compte : indique-la en centimètres (ex. « je mesure 178 cm »)." : "Durée de sommeil non prise en compte (entre 3 et 12 h).");
+            break;
+          }
+          const v = Math.round(a.number * 10) / 10;
+          const old = q[field];
+          if (old === v) break;
+          q = { ...q, [field]: v };
+          changes.push(
+            field === "weightKg"
+              ? `Poids : ${old} → ${v} kg (calories, macros et délais recalculés).`
+              : field === "heightCm"
+                ? `Taille : ${old} → ${v} cm (calculs mis à jour).`
+                : `Sommeil : ${v} h par nuit${v < 7 ? " (moins de 7 h freine la récupération : le volume en tient compte)" : ""}.`,
+          );
+          break;
+        }
+        const value = a.ids?.[0];
+        if (!(field in PROFILE_ENUMS) || !value || !PROFILE_ENUMS[field].includes(value)) break;
+        if ((q as unknown as Record<string, unknown>)[field] === value) break;
+        q = { ...q, [field]: value } as Questionnaire;
+        const label =
+          field === "dailyActivity"
+            ? `Activité au quotidien : ${ACTIVITY_FR[value as DailyActivity]} (dépense recalculée).`
+            : field === "jobType"
+              ? `Travail : ${JOB_FR[value as JobType]} (dépense recalculée).`
+              : field === "budget"
+                ? `Alimentation : ${BUDGET_FR[value as Budget]} (aliments et menus adaptés).`
+                : field === "cooking"
+                  ? `Recettes : ${value === "quick" ? "rapides à préparer" : "plus élaborées"}.`
+                  : field === "variety"
+                    ? `Menus : ${value === "repeat" ? "simples et répétés" : "plus variés"}.`
+                    : `Ton du coach : ${value === "demanding" ? "exigeant" : "encourageant"}.`;
+        changes.push(label);
+        break;
+      }
       case "reset_calories":
         calories = null;
         changes.push("Calories recalculées automatiquement par le moteur.");
@@ -755,7 +807,7 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
     if ((ctx.program?.splitId ?? "full_body") === "full_body") actions.push({ type: "set_split", text: "upper_lower" });
     else actions.push({ type: "add_note", text: "Souhaite une séance jambes dédiée." });
   }
-  const removeOne = /\b(enlev|retir|supprim|vir)\w* une seance|une seance (de moins|en moins)|moins de seances|une de moins/.test(t);
+  const removeOne = /\b(enlev|retir|supprim|vir)\w* une seance|\b(enlev|retir|supprim|vir)\w* (les|la|mes|ma) seances? en plus|une seance (de moins|en moins)|moins de seances|une de moins/.test(t);
   if (sessions && !actions.some((a) => a.type === "set_training_days")) actions.push({ type: "set_sessions_per_week", number: Number(sessions[1]) });
   else if (addOne && !cardioPos) {
     const once = /(cette semaine|ponctuel|exceptionnel|juste une fois)/.test(t);
@@ -816,6 +868,33 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
     if (q.mealsPerDay > 3) actions.push({ type: "set_meals_per_day", number: 3 });
   }
 
+  // --- Profil : poids, taille, sommeil, activité, travail, budget, cuisine, variété, ton du coach
+  const prof = (field: string, v: number | string) => actions.push(typeof v === "number" ? { type: "set_profile", text: field, number: v } : { type: "set_profile", text: field, ids: [v] });
+  const w = t.match(/(?:je pese|je fais|mon poids(?: actuel)?(?: est| fait)?(?: de| a)?|poids(?: actuel)? ?:?|je suis a|je suis passe a|je suis descendu a|je suis monte a)\s*(\d{2,3}(?:[.,]\d)?)\s*(?:kg|kilos?)\b/);
+  const wDelta = t.match(/\bj'ai (perdu|pris|repris)\s*(\d{1,2}(?:[.,]\d)?)\s*(?:kg|kilos?)\b/);
+  if (w) prof("weightKg", Number(w[1].replace(",", ".")));
+  else if (wDelta) prof("weightKg", q.weightKg + (wDelta[1] === "perdu" ? -1 : 1) * Number(wDelta[2].replace(",", ".")));
+  const h = t.match(/(?:je mesure|ma taille(?: est| fait)?(?: de)?|taille ?:?|je fais)\s*(?:(1)\s*(?:m|[.,])\s*(\d{2})|(\d{3})\s*cm)/);
+  if (h) prof("heightCm", h[3] ? Number(h[3]) : 100 + Number(h[2]));
+  const sl = t.match(/(?:je dors|je dors en moyenne|sommeil(?: de)?|dormir)\s*(?:environ\s*)?(\d{1,2}(?:[.,]5)?)\s*(?:h|heures?)\b/);
+  if (sl) prof("sleepHours", Number(sl[1].replace(",", ".")));
+  if (/(tres sedentaire|je ne bouge (presque )?pas|je bouge tres peu)/.test(t)) prof("dailyActivity", "very_sedentary");
+  else if (/(je suis|plutot|au quotidien|journee).{0,15}(peu actif|peu active|sedentaire)/.test(t)) prof("dailyActivity", "low");
+  else if (/(moderement|moyennement|assez) actif|(moderement|moyennement|assez) active/.test(t)) prof("dailyActivity", "moderate");
+  else if (/(tres actif|tres active|je bouge beaucoup|toujours en mouvement)/.test(t)) prof("dailyActivity", "very_active");
+  if (/(je travaille assis|travail (de bureau|assis)|(boulot|job|metier) (de bureau|assis)|au bureau toute la journee)/.test(t)) prof("jobType", "sedentary");
+  else if (/(je travaille debout|travail debout|(boulot|job|metier) debout|debout toute la journee)/.test(t)) prof("jobType", "standing");
+  else if (/((travail|boulot|job|metier) (physique|manuel)|je travaille sur (un )?chantier|manutention|je porte des charges au travail)/.test(t)) prof("jobType", "physical");
+  if (/(petit budget|budget (serre|limite|faible|petit|reduit)|manger pas cher|moins cher|economiser sur (la bouffe|les courses|l'alimentation))/.test(t)) prof("budget", "low");
+  else if (/budget (moyen|normal)/.test(t)) prof("budget", "medium");
+  else if (/(budget (flexible|large|illimite|confortable)|le prix (n'est pas|importe peu))/.test(t)) prof("budget", "flexible");
+  if (/(recettes? (rapides?|simples?)|cuisine rapide|pas le temps de cuisiner|cuisiner vite|repas rapides?)/.test(t)) prof("cooking", "quick");
+  else if (/(j'aime cuisiner|recettes? (elaborees?|plus travaillees?)|cuisine elaboree)/.test(t)) prof("cooking", "elaborate");
+  if (/(toujours les memes (repas|plats)|memes repas|repeter (les|mes) repas|repas repetitifs?)/.test(t)) prof("variety", "repeat");
+  else if (/(varier|plus de variete|plus varies?).{0,20}(repas|menus|plats|manger|alimentation)|(repas|menus|plats).{0,20}(varies|variete|varier)/.test(t)) prof("variety", "vary");
+  if (/(coach|ton|motivation).{0,15}(exigeant|strict|cash|sans pitie|dur\b)/.test(t)) prof("coachTone", "demanding");
+  else if (/(coach|ton|motivation).{0,15}(encourageant|doux|bienveillant|gentil|positif)/.test(t)) prof("coachTone", "encouraging");
+
   // --- Macros (« arriver à 277 g de glucides et enlever 20 g de lipides »)
   const MACRO_W = "(proteines?|prot\\b|glucides?|carbs?|hydrates? de carbone|lipides?|graisses?|matieres? grasses)";
   const macroOf = (w: string): "protein" | "carbs" | "fat" => (/^prot/.test(w) ? "protein" : /^(gluc|carb|hydrat)/.test(w) ? "carbs" : "fat");
@@ -860,6 +939,7 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
   // --- Niveau (exigence du programme)
   if (/\b(je suis|niveau) (debutant|novice)|je debute|je commence (la muscu|le sport|a peine)/.test(t)) actions.push({ type: "set_level", text: "beginner" });
   else if (/\b(je suis|niveau) (avance|confirme|experimente)\b/.test(t)) actions.push({ type: "set_level", text: "advanced" });
+  else if (/\b(je suis|niveau) (intermediaire|moyen)\b/.test(t)) actions.push({ type: "set_level", text: "intermediate" });
   else if (/(plus dur|plus intense|plus difficile|trop facile|trop simple|pas assez (dur|intense|difficile)|plus hardcore|pousser plus|me pousser|je stagne|plus de difficulte|plus exigeant)/.test(t) && !/(trop|pas) (plus )?dur/.test(t.replace(/pas assez dur/, ""))) actions.push({ type: "set_level", text: "up" });
   else if (/(trop dur|trop difficile|trop intense|trop exigeant|epuise|creve|claque|trop fatigu|je n'en peux plus|j'en peux plus|j'arrive pas a (suivre|tenir|finir)|je reprends|reprise|apres une (pause|blessure|coupure|longue)|moins intense|plus leger|plus facile|plus doux|allege)/.test(t) && !/(regime|diete|faim|manger|calories)/.test(t))
     actions.push({ type: "set_level", text: "down" });
@@ -930,7 +1010,7 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
   // Dédoublonnage (même type → dernière occurrence, sauf listes cumulées)
   const merged: AdjustAction[] = [];
   for (const a of actions) {
-    const prev = a.type === "add_extra_session" ? undefined : merged.find((x) => x.type === a.type);
+    const prev = a.type === "add_extra_session" || a.type === "set_profile" || a.type === "set_macro" || a.type === "adjust_macro" ? undefined : merged.find((x) => x.type === a.type);
     if (prev && a.ids && prev.ids) prev.ids = [...new Set([...prev.ids, ...a.ids])];
     else if (prev) Object.assign(prev, a);
     else merged.push({ ...a });

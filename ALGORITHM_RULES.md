@@ -332,3 +332,16 @@ Fichiers : `adjust.ts` (actions `set_macro`, `adjust_macro`, `reset_macros`), `e
 - Changer les calories ou l'objectif, ou dire « remets les macros automatiques », revient au calcul automatique.
 - Réponse : nouveaux objectifs, portions de la liste du jour avant → après (avec un exemple d'aliment et de quantité), et, si le
   journal contient des repas, les aliments qui pèsent le plus et la portion qui suffirait. Annulable.
+
+## Assistant interactif (fenêtre « Ajuster »)
+
+Fichiers : `assistant.ts` (menus, relances, réponses), `adjust.ts` (action `set_profile`), `AskBlock.tsx`.
+
+- Ordre de traitement d'un message : repas à noter → question sur le plan → réglage (analyseur) → relance si un sujet est cité
+  sans valeur (« change mes jours » → cases des jours ; « modifie mon poids » → champ en kg) → sinon menu des thèmes.
+- Menus : Programme, Nutrition, Profil, Repas, Questions, puis un sous-menu par réglage. Chaque bouton envoie une phrase que
+  l'analyseur comprend : `tests/assistant.test.ts` parcourt tous les menus sur plusieurs profils et vérifie chaque bouton.
+- Questions : séance d'un jour (« demain », « jeudi »), semaine et organisation, ce qu'il reste à manger aujourd'hui avec une idée
+  de repas, objectifs nutritionnels (eau comprise), résumé du profil, délai estimé (fourchette prudente, jamais une promesse).
+- Profil (`set_profile`) : poids (absolu ou « j'ai perdu 2 kg », la pesée va aussi dans le suivi), taille, sommeil, activité au
+  quotidien, type de travail, budget, cuisine rapide ou élaborée, variété des menus, ton du coach. Tout est annulable.
