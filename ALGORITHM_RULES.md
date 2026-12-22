@@ -304,3 +304,18 @@ Chacun est jugé sur SES objectifs, jamais sur son physique. Points de la semain
 journée parfaite (tous les objectifs du jour) +15, défi de la semaine terminé +50, série active +2 par jour (30 maximum). Ligues :
 Bronze 0, Argent 120, Or 250, Platine 400, Diamant 520. Tri par points (puis série, puis XP), ou par série, ou par niveau ; une ligne
 d'une semaine passée compte 0 point. Les séances en plus comptent comme des séances distinctes, même le jour d'une séance du programme.
+
+## Repas notés en langage naturel (fenêtre « Ajuster »)
+
+Fichier : `src/lib/engine/foodLog.ts`, interface `src/components/app/FoodLogCard.tsx`.
+
+- Déclenchement : verbe au passé (« j'ai mangé / bu / pris… ») ou demande d'ajout qui cite le journal ou la nutrition. Les réglages
+  (« je ne mange pas de viande », « 3 repas par jour », « j'ai pris 2 kg ») ne sont pas pris pour un repas.
+- Quantités : « 500 g de X », « 2 X de 200 g » (= 400 g), « 2 X » (portion type de la base), cl / l / kg convertis.
+- Valeurs : celles données par la personne priment (« 149 kcal, 11 g de lipides… » ou tableau « Protéines 51,2 g »). Base :
+  « pour 100 g » → pour 100 g ; « en tout / au total / les 400 g » → pour la quantité ; « par pot / par barre » → par unité ;
+  sinon pour 100 g (étiquette), sauf valeur impossible (> 900 kcal pour 100 g) ou quantité inconnue. Sans valeurs : base d'aliments ;
+  aliment inconnu → calories à compléter.
+- Rien n'est ajouté sans validation : une carte montre chaque aliment, la base des valeurs (modifiable), le total, le repas et le jour
+  (« hier », « ce midi »…). « Ajoute ça à ma nutrition » valide la carte en attente, ou reprend le repas décrit juste avant ; un repas
+  déjà ajouté n'est jamais ajouté deux fois. Chaque ajout est annulable.

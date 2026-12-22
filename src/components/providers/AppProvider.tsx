@@ -85,7 +85,8 @@ interface AppState {
   deleteProgress(id: string): Promise<void>;
   addWorkout(w: WorkoutSessionLog): Promise<void>;
   deleteWorkout(id: string): Promise<void>;
-  addFoodLog(e: Omit<FoodLogEntry, "id">): Promise<void>;
+  /** Ajoute une entrée au journal et renvoie son identifiant (pour pouvoir l'annuler). */
+  addFoodLog(e: Omit<FoodLogEntry, "id">): Promise<string>;
   deleteFoodLog(id: string): Promise<void>;
   addPhoto(file: Blob, date: string, pose: ProgressPhoto["pose"]): Promise<void>;
   deletePhoto(p: ProgressPhoto): Promise<void>;
@@ -287,6 +288,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const entry: FoodLogEntry = { ...e, id: uid(), foodSnapshot: f ? { name: f.name, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, fiber: f.fiber } : e.foodSnapshot };
       await repo.addFoodLog(entry);
       patch((d) => ({ ...d, foodLogs: [...d.foodLogs, entry] }));
+      return entry.id;
     },
     async deleteFoodLog(id) {
       await repo.deleteFoodLog(id);

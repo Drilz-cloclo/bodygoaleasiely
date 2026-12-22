@@ -198,7 +198,7 @@ function JournalTab() {
           </Card>
         );
       })}
-      <FoodPicker open={picker !== null} onClose={() => setPicker(null)} defaultMeal={picker ?? "lunch"} onPick={(f, g, meal) => addFoodLog({ date, meal, foodId: f.id, grams: g })} />
+      <FoodPicker open={picker !== null} onClose={() => setPicker(null)} defaultMeal={picker ?? "lunch"} onPick={async (f, g, meal) => void (await addFoodLog({ date, meal, foodId: f.id, grams: g }))} />
     </div>
   );
 }

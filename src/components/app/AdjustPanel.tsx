@@ -5,13 +5,14 @@ import { usePathname } from "next/navigation";
 import { Check, Loader2, Send, Sparkles, Undo2, X } from "lucide-react";
 import { Badge, Button, Textarea } from "@/components/ui";
 import { useApp, type PlanSnapshot } from "@/components/providers/AppProvider";
-import { adjustContextSummary, applyAdjustments, GROUP_MUSCLES, MUSCLE_GROUP_FR, parseCommand, type AdjustAction } from "@/lib/engine";
+import { adjustContextSummary, applyAdjustments, draftPer100, GROUP_MUSCLES, mealForHour, MUSCLE_GROUP_FR, parseCommand, parseFoodLog, type AdjustAction } from "@/lib/engine";
+import { FoodLogCard, type FoodLogMsg } from "@/components/app/FoodLogCard";
 import type { MuscleGroup } from "@/lib/types";
 import { EXERCISES } from "@/data/exercises";
 import { FOODS } from "@/data/foods";
 import { hasFeature } from "@/lib/features";
 import { getSupabase } from "@/lib/supabase/client";
-import { cn, uid } from "@/lib/utils";
+import { cn, todayISO, uid } from "@/lib/utils";
 
 interface Msg {
   id: string;
@@ -23,9 +24,11 @@ interface Msg {
   note?: string;
   undo?: boolean;
   undone?: boolean;
+  food?: FoodLogMsg;
 }
 
 const SUGGESTIONS = [
+  "J'ai mangé 150 g de riz et 200 g de poulet ce midi",
   "Les jambes c'est mon point fort, mes points faibles : dos et pecs",
   "Je fais du foot le mardi",
   "C'est trop dur en ce moment",
@@ -46,7 +49,10 @@ const NOT_UNDERSTOOD = `Je n'ai pas compris quoi changer : rien n'a été modifi
 • Cardio et sport : « plus de cardio », « je fais du foot le mardi », « 20 min de course le dimanche »
 • Exercices : « je n'aime pas le squat », « plus de machines », « je n'ai pas de matériel »
 • Nutrition : « j'ai tout le temps faim », « je ne mange pas de viande », « je n'aime pas le thon », « 3 repas par jour »
-• Douleurs : « mon épaule me fait mal »`;
+• Douleurs : « mon épaule me fait mal »
+• Repas à noter : « j'ai mangé 150 g de riz et 2 œufs ce midi » (tu peux coller les valeurs de l'étiquette)`;
+
+const FOOD_HELP = `Dis-moi ce que tu as mangé avec la quantité, par exemple « j'ai mangé 150 g de riz et 2 œufs ce midi ». Tu peux ajouter les valeurs de l'étiquette (« 149 kcal, 11 g de lipides… pour 100 g » ou « en tout »).`;
 
 const TRAINING_ACTIONS = new Set<AdjustAction["type"]>([
   "add_extra_session",
@@ -148,6 +154,48 @@ export function AdjustPanel() {
     setInput("");
     setMsgs((m) => [...m, { id: uid(), role: "user", content: text }]);
     setBusy(true);
+    // Repas décrit (« j'ai mangé… ») : carte de vérification puis ajout au journal, sans toucher au plan.
+    const food = parseFoodLog(text, content.foods);
+    if (food.intent && (food.items.length || food.refersToPrevious)) {
+      try {
+        let items = food.items;
+        let meal = food.meal;
+        let dayOffset = food.dayOffset;
+        if (!items.length) {
+          const lastFood = [...msgs].reverse().find((m) => m.food);
+          const pending = lastFood?.food?.status === "pending" ? lastFood : undefined;
+          if (lastFood?.food?.status === "added") {
+            setMsgs((m) => [...m, { id: uid(), role: "assistant", content: `C'est déjà dans ton journal : ${lastFood.food!.items.map((i) => i.name).join(", ")}. Décris un nouveau repas pour l'ajouter aussi.` }]);
+            return;
+          }
+          if (pending?.food) {
+            await confirmFood(pending.id, pending.food);
+            setMsgs((m) => [...m, { id: uid(), role: "assistant", content: "C'est noté dans ton journal (détail juste au-dessus)." }]);
+            return;
+          }
+          for (const prev of [...msgs].reverse().filter((m) => m.role === "user").slice(0, 4)) {
+            const p = parseFoodLog(prev.content, content.foods);
+            if (p.items.length) {
+              items = p.items;
+              meal = meal ?? p.meal;
+              dayOffset = p.dayOffset;
+              break;
+            }
+          }
+        }
+        if (!items.length) {
+          setMsgs((m) => [...m, { id: uid(), role: "assistant", content: FOOD_HELP }]);
+          return;
+        }
+        const d = new Date();
+        d.setDate(d.getDate() + dayOffset);
+        const draft: FoodLogMsg = { items, meal: meal ?? mealForHour(new Date().getHours()), date: todayISO(d), status: "pending" };
+        setMsgs((m) => [...m, { id: uid(), role: "assistant", content: "Vérifie les quantités et les valeurs, puis ajoute à ton journal :", food: draft }]);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     const snap: PlanSnapshot = { questionnaire: q, plan, planValidated: data.planValidated, calorieOverride: data.calorieOverride, exerciseSwaps: data.exerciseSwaps, mealPlan: data.mealPlan };
     const ctx = { exercises: content.exercises, foods: content.foods, program: plan.training, currentCalories: plan.nutrition.calories };
     let reply = "";
@@ -222,6 +270,43 @@ export function AdjustPanel() {
     }
   }
 
+  const setFood = (id: string, food: FoodLogMsg) => setMsgs((m) => m.map((x) => (x.id === id ? { ...x, food } : x)));
+
+  async function confirmFood(id: string, food: FoodLogMsg) {
+    const missing = food.items.filter((it) => !draftPer100(it)?.kcal);
+    if (missing.length) {
+      setFood(id, { ...food, error: `Indique les calories de : ${missing.map((it) => it.name).join(", ")} (ou retire-le).` });
+      return;
+    }
+    const logIds: string[] = [];
+    try {
+      for (const it of food.items) {
+        const p = draftPer100(it)!;
+        if (it.source === "database" && it.foodId)
+          logIds.push(await app.addFoodLog({ date: food.date, meal: food.meal, foodId: it.foodId, grams: it.grams }));
+        else
+          logIds.push(
+            await app.addFoodLog({
+              date: food.date,
+              meal: food.meal,
+              foodId: `free:${it.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`,
+              grams: it.grams,
+              foodSnapshot: { name: it.name.trim() || "Aliment", kcal: p.kcal, protein: p.protein, carbs: p.carbs, fat: p.fat, fiber: 0 },
+            }),
+          );
+      }
+      setFood(id, { ...food, status: "added", logIds, error: undefined });
+    } catch (e) {
+      for (const lid of logIds) await app.deleteFoodLog(lid).catch(() => undefined);
+      setFood(id, { ...food, error: `Ajout impossible : ${e instanceof Error ? e.message : String(e)}` });
+    }
+  }
+
+  async function undoFood(id: string, food: FoodLogMsg) {
+    for (const lid of food.logIds ?? []) await app.deleteFoodLog(lid);
+    setFood(id, { ...food, status: "undone" });
+  }
+
   async function undo(id: string) {
     const snap = snapshots.current.get(id);
     if (!snap) return;
@@ -268,6 +353,7 @@ export function AdjustPanel() {
               {msgs.length === 0 && (
                 <div className="text-sm text-muted">
                   <p>Dis-moi ce qui ne te convient pas : jours, durée, machines, exercices, aliments, faim, douleurs… Je modifie ton programme et ta nutrition tout de suite, et tu peux annuler.</p>
+                  <p className="mt-2">Tu peux aussi noter un repas : « j&apos;ai mangé 150 g de riz et 2 œufs ce midi », avec les valeurs de l&apos;étiquette si tu les as.</p>
                 </div>
               )}
               {msgs.map((m) => (
@@ -282,6 +368,15 @@ export function AdjustPanel() {
                           </li>
                         ))}
                       </ul>
+                    )}
+                    {m.food && (
+                      <FoodLogCard
+                        food={m.food}
+                        onChange={(f) => setFood(m.id, f)}
+                        onConfirm={() => void confirmFood(m.id, m.food!)}
+                        onUndo={() => void undoFood(m.id, m.food!)}
+                        onNavigate={() => setOpen(false)}
+                      />
                     )}
                     {m.ignored && m.ignored.length > 0 && <p className="mt-2 text-[11px] text-amber">{m.ignored.join(" ")}</p>}
                     {m.note && <p className="mt-2 text-[11px] text-subtle">{m.note}</p>}
