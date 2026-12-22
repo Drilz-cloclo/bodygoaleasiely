@@ -1,4 +1,5 @@
 // Stockage local des photos de progression (IndexedDB) : les photos ne quittent jamais l'appareil en mode local.
+// Nom technique conservé (ancienne orthographe) pour ne pas perdre les photos déjà enregistrées sur l'appareil.
 const DB = "bodygoaleasiely";
 const STORE = "photos";
 

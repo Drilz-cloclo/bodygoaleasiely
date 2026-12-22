@@ -17,7 +17,7 @@ export function validateQuestionnaire(q: Questionnaire, today = new Date()): str
   const age = ageFromBirthDate(q.birthDate, today);
   if (!q.firstName?.trim()) errors.push("Prénom ou pseudonyme requis.");
   if (!Number.isFinite(age)) errors.push("Date de naissance invalide.");
-  else if (age < 18) errors.push("BodyGoalEasiely est réservé aux adultes (18 ans et plus).");
+  else if (age < 18) errors.push("BodyGoalEasily est réservé aux adultes (18 ans et plus).");
   else if (age > 100) errors.push("Date de naissance invalide.");
   if (!(q.heightCm >= 120 && q.heightCm <= 230)) errors.push("Taille attendue entre 120 et 230 cm.");
   if (!(q.weightKg >= 35 && q.weightKg <= 300)) errors.push("Poids attendu entre 35 et 300 kg.");

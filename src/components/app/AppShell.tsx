@@ -185,7 +185,7 @@ function useDailyReminder() {
       if (logged) return;
       const text = "Petit rappel : note ton poids, ta séance ou un repas pour garder ton suivi à jour.";
       if ("Notification" in window && Notification.permission === "granted") {
-        const n = new Notification("BodyGoalEasiely", { body: text, tag: "bge-daily" });
+        const n = new Notification("BodyGoalEasily", { body: text, tag: "bge-daily" });
         n.onclick = () => {
           window.focus();
           router.push("/app");

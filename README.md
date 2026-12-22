@@ -1,4 +1,4 @@
-# BodyGoalEasiely
+# BodyGoalEasily
 
 Application web de transformation physique pour adultes (18 ans et plus), hommes et femmes.
 L'utilisateur choisit son **physique actuel** et son **physique visé** sur des modèles visuels, répond à un questionnaire de 2 à 3 minutes,
@@ -7,7 +7,7 @@ et obtient un plan complet : calories, macros, programme d'entraînement, menus,
 Les calculs viennent d'un **moteur algorithmique déterministe** fondé sur des formules publiées (voir `ALGORITHM_RULES.md` et
 `SCIENTIFIC_REFERENCES.md`). L'IA générative n'intervient que dans le coach conversationnel (forfait Elite), pour expliquer : elle ne calcule rien.
 
-> BodyGoalEasiely ne fait pas de diagnostic, ne garantit aucun résultat et n'applique jamais de régime extrême.
+> BodyGoalEasily ne fait pas de diagnostic, ne garantit aucun résultat et n'applique jamais de régime extrême.
 
 ## Fonctionnalités
 
@@ -48,11 +48,11 @@ navigateur (localStorage et IndexedDB pour les photos). L'utilisateur local est 
 
 ## Installer l'application (PWA)
 
-BodyGoalEasiely est une application web installable. Une fois en ligne sur une adresse **HTTPS** :
+BodyGoalEasily est une application web installable. Une fois en ligne sur une adresse **HTTPS** :
 
 - **iPhone / iPad** : ouvrir le site dans Safari → Partager → « Sur l'écran d'accueil ».
 - **Android** : Chrome → menu ⋮ → « Installer l'application ».
-- **Windows / Mac / Linux** : Chrome ou Edge → icône d'installation dans la barre d'adresse (ou menu → « Installer BodyGoalEasiely ») ;
+- **Windows / Mac / Linux** : Chrome ou Edge → icône d'installation dans la barre d'adresse (ou menu → « Installer BodyGoalEasily ») ;
   Safari sur Mac : Fichier → « Ajouter au Dock ».
 
 Un bouton « Installer l'application » apparaît aussi dans Paramètres quand le navigateur le permet. L'application s'ouvre en plein écran,

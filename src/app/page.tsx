@@ -91,7 +91,7 @@ export default function LandingPage() {
             Le chemin entre les deux.
           </h1>
           <p className="mt-6 max-w-xl text-base leading-relaxed text-muted md:text-lg">
-            BodyGoalEasiely analyse ta morphologie, ton mode de vie et tes contraintes pour construire un plan d&apos;entraînement et
+            BodyGoalEasily analyse ta morphologie, ton mode de vie et tes contraintes pour construire un plan d&apos;entraînement et
             d&apos;alimentation vraiment personnalisé — puis l&apos;ajuste selon tes résultats réels.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -237,7 +237,7 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 text-xs text-muted md:flex-row">
           <Logo />
           <p className="max-w-md text-center">
-            BodyGoalEasiely ne remplace pas un avis médical. Réservé aux adultes (18 ans et plus).
+            BodyGoalEasily ne remplace pas un avis médical. Réservé aux adultes (18 ans et plus).
           </p>
           <div className="flex gap-4">
             <Link href="/legal/privacy" className="hover:text-fg">Confidentialité</Link>

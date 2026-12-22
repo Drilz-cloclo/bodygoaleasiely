@@ -20,10 +20,10 @@ export function InstallApp() {
     <Card>
       <CardTitle className="flex items-center gap-2"><Download className="h-4 w-4 text-accent" /> Application</CardTitle>
       {state.installed ? (
-        <p className="mt-3 flex items-center gap-2 text-sm text-success"><Check className="h-4 w-4" /> BodyGoalEasiely est installée sur cet appareil.</p>
+        <p className="mt-3 flex items-center gap-2 text-sm text-success"><Check className="h-4 w-4" /> BodyGoalEasily est installée sur cet appareil.</p>
       ) : state.can ? (
         <>
-          <CardDescription>Installe BodyGoalEasiely comme une application : icône sur l&apos;écran d&apos;accueil, plein écran, ouverture rapide.</CardDescription>
+          <CardDescription>Installe BodyGoalEasily comme une application : icône sur l&apos;écran d&apos;accueil, plein écran, ouverture rapide.</CardDescription>
           <Button
             className="mt-4"
             onClick={async () => {
@@ -45,9 +45,9 @@ export function InstallApp() {
         </>
       ) : (
         <>
-          <CardDescription>Pour installer BodyGoalEasiely :</CardDescription>
+          <CardDescription>Pour installer BodyGoalEasily :</CardDescription>
           <ul className="mt-3 space-y-1.5 text-sm text-muted">
-            <li><strong className="text-fg">Chrome / Edge (ordinateur)</strong> : icône d&apos;installation à droite de la barre d&apos;adresse, ou menu ⋮ → « Installer BodyGoalEasiely ».</li>
+            <li><strong className="text-fg">Chrome / Edge (ordinateur)</strong> : icône d&apos;installation à droite de la barre d&apos;adresse, ou menu ⋮ → « Installer BodyGoalEasily ».</li>
             <li><strong className="text-fg">Android</strong> : menu ⋮ de Chrome → « Installer l&apos;application ».</li>
             <li><strong className="text-fg">Safari (Mac)</strong> : Fichier → « Ajouter au Dock ».</li>
             <li><strong className="text-fg">Firefox</strong> : l&apos;installation n&apos;est pas proposée ; utilise Chrome ou Edge.</li>

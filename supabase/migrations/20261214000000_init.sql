@@ -1,4 +1,4 @@
--- BodyGoalEasiely — schéma initial
+-- BodyGoalEasily — schéma initial
 -- Toutes les tables utilisateur sont protégées par RLS : chaque utilisateur n'accède qu'à ses lignes.
 -- Les contenus (exercices, aliments, recettes, modèles, règles, références) sont lisibles par tous
 -- et modifiables uniquement par les administrateurs. Les abonnements ne sont écrits que par le serveur (service role).

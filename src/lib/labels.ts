@@ -1,6 +1,6 @@
 import type { Allergen, Diet, Equipment, Goal, InjuryArea, Level, MealType, MedicalFlag, Muscle, Phase, TrainingLocation } from "./types";
 
-export const APP_NAME = "BodyGoalEasiely";
+export const APP_NAME = "BodyGoalEasily";
 
 export const GOAL_LABEL: Record<Goal, string> = {
   muscle_gain: "Prise de muscle",

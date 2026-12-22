@@ -4,7 +4,7 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "BodyGoalEasiely",
+    name: "BodyGoalEasily",
     short_name: "BodyGoal",
     description: "Ton coach de transformation physique : entraînement, nutrition et suivi personnalisés.",
     lang: "fr",

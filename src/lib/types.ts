@@ -1,4 +1,4 @@
-// Types métier partagés de BodyGoalEasiely.
+// Types métier partagés de BodyGoalEasily.
 // Toute la logique de calcul (src/lib/engine) consomme ces types : aucune dépendance à React ou à Supabase.
 
 export type Sex = "male" | "female";

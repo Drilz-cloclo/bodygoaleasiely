@@ -130,7 +130,7 @@ function PrivacyTab() {
   async function exportData() {
     try {
       const data = await app.repo.exportAll();
-      downloadJson(`bodygoaleasiely-export-${new Date().toISOString().slice(0, 10)}.json`, data);
+      downloadJson(`bodygoaleasily-export-${new Date().toISOString().slice(0, 10)}.json`, data);
       toast("Export téléchargé");
     } catch (e) {
       toast(e instanceof Error ? e.message : "Export impossible", "error");

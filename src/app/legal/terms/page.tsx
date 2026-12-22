@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "Conditions d'utilisation — BodyGoalEasiely" };
+export const metadata: Metadata = { title: "Conditions d'utilisation — BodyGoalEasily" };
 
 export default function TermsPage() {
   return (
@@ -11,11 +11,11 @@ export default function TermsPage() {
       <p><strong>À compléter par l&apos;éditeur avant mise en production :</strong> raison sociale, adresse, numéro d&apos;immatriculation, médiateur de la consommation.</p>
 
       <h2>1. Public</h2>
-      <p>BodyGoalEasiely est réservé aux personnes majeures (18 ans et plus).</p>
+      <p>BodyGoalEasily est réservé aux personnes majeures (18 ans et plus).</p>
 
       <h2>2. Nature du service</h2>
       <p>
-        BodyGoalEasiely fournit des <strong>estimations</strong> et des propositions d&apos;entraînement et d&apos;alimentation à partir de formules publiées
+        BodyGoalEasily fournit des <strong>estimations</strong> et des propositions d&apos;entraînement et d&apos;alimentation à partir de formules publiées
         et des informations que tu déclares. Ce n&apos;est <strong>ni un dispositif médical, ni un avis médical, ni un diagnostic</strong>.
         Les résultats physiques dépendent de nombreux facteurs (génétique, sommeil, stress, régularité, santé) : <strong>aucun résultat n&apos;est garanti</strong>,
         ni en forme, ni en délai.

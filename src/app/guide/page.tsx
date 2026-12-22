@@ -4,7 +4,7 @@ import { GuideHeader } from "./GuideHeader";
 
 export const metadata: Metadata = {
   title: "Découvrir l'application en 3 minutes",
-  description: "Plan sur mesure, séances guidées, liste d'aliments du jour, ajustements en une phrase, coach IA : le tour de BodyGoalEasiely en 3 minutes.",
+  description: "Plan sur mesure, séances guidées, liste d'aliments du jour, ajustements en une phrase, coach IA : le tour de BodyGoalEasily en 3 minutes.",
 };
 
 export default function PublicGuidePage() {

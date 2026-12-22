@@ -1,4 +1,4 @@
--- BodyGoalEasiely — comptes utilisateurs
+-- BodyGoalEasily — comptes utilisateurs
 -- 1. Droits explicites pour l'API (les règles RLS de la migration initiale restent le vrai contrôle d'accès).
 -- 2. Suppression du compte par l'utilisateur lui-même, sans clé service role côté serveur.
 

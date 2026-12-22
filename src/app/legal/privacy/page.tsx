@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Confidentialité — BodyGoalEasiely" };
+export const metadata: Metadata = { title: "Confidentialité — BodyGoalEasily" };
 
 export default function PrivacyPage() {
   return (

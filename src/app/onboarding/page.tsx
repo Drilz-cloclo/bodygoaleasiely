@@ -281,7 +281,7 @@ function ScreenBody({ screen, draft, update, consent, setConsent }: { screen: Sc
           <Input type="date" value={v} max={new Date().toISOString().slice(0, 10)} min="1920-01-01" onChange={(e) => update({ ...draft, birthDate: e.target.value })} className="h-16 rounded-2xl text-xl" aria-label="Date de naissance" />
           {Number.isFinite(age) && (
             <p className={cn("mt-4 text-sm", age < 18 ? "text-danger" : "text-muted")}>
-              {age < 18 ? "BodyGoalEasiely est réservé aux adultes (18 ans et plus)." : (
+              {age < 18 ? "BodyGoalEasily est réservé aux adultes (18 ans et plus)." : (
                 <>Tu as <span className="font-semibold text-fg">{age} ans</span>.</>
               )}
             </p>

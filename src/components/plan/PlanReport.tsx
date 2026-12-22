@@ -43,7 +43,7 @@ export function PlanReport({ plan, q, editable }: { plan: GeneratedPlan; q: Ques
               <li key={a}>• {a}</li>
             ))}
           </ul>
-          <p className="mt-3 text-xs text-muted">BodyGoalEasiely ne pose aucun diagnostic et ne remplace pas un suivi médical.</p>
+          <p className="mt-3 text-xs text-muted">BodyGoalEasily ne pose aucun diagnostic et ne remplace pas un suivi médical.</p>
         </div>
       )}
 

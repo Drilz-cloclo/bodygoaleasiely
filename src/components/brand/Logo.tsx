@@ -19,10 +19,10 @@ export function LogoMark({ className }: { className?: string }) {
 
 export function Logo({ href = "/", className }: { href?: string; className?: string }) {
   return (
-    <Link href={href} className={cn("inline-flex items-center gap-2.5 font-semibold tracking-tight", className)} aria-label="BodyGoalEasiely — accueil">
+    <Link href={href} className={cn("inline-flex items-center gap-2.5 font-semibold tracking-tight", className)} aria-label="BodyGoalEasily — accueil">
       <LogoMark />
       <span className="text-[15px]">
-        BodyGoal<span className="text-accent">Easiely</span>
+        BodyGoal<span className="text-accent">Easily</span>
       </span>
     </Link>
   );

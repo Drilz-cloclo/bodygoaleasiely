@@ -1,6 +1,6 @@
 # Références scientifiques
 
-Le moteur de BodyGoalEasiely s'appuie sur les publications ci-dessous. Chaque règle de `ALGORITHM_RULES.md` indique les sources utilisées.
+Le moteur de BodyGoalEasily s'appuie sur les publications ci-dessous. Chaque règle de `ALGORITHM_RULES.md` indique les sources utilisées.
 Cette liste est aussi affichée dans l'application (`/legal/science`) et administrable depuis `/admin` → Références.
 
 > Les URL renvoient vers PubMed ou l'éditeur. Elles ont été choisies avec soin mais doivent être revérifiées lors de chaque mise à jour

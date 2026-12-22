@@ -258,7 +258,7 @@ export function ruleBasedAnswer(question: string, ctx: CoachContext, data: UserD
   return out.filter(Boolean).join("\n\n");
 }
 
-export const COACH_SYSTEM_PROMPT = `Tu es le coach de BodyGoalEasiely, une application de transformation physique. Tu réponds en français, en tutoyant l'utilisateur.
+export const COACH_SYSTEM_PROMPT = `Tu es le coach de BodyGoalEasily, une application de transformation physique. Tu réponds en français, en tutoyant l'utilisateur.
 
 Règles impératives :
 - Tu t'appuies UNIQUEMENT sur le contexte JSON fourni. Les champs "facts" sont des données enregistrées par l'utilisateur ; "estimates" et "analysis" sont des calculs du moteur algorithmique de l'application.

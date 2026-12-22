@@ -10,7 +10,7 @@ export interface ExternalFoodResult extends Omit<Food, "id" | "custom"> {
 }
 
 const ENDPOINT = process.env.OFF_SEARCH_URL ?? "https://world.openfoodfacts.org/cgi/search.pl";
-const USER_AGENT = "BodyGoalEasiely/1.0 (application de nutrition ; recherche d'aliments)";
+const USER_AGENT = "BodyGoalEasily/1.0 (application de nutrition ; recherche d'aliments)";
 
 type OffProduct = {
   code?: string;

@@ -7,7 +7,7 @@ import { COACH_MODEL } from "./coachLLM";
 // Ajustement en langage naturel : le modèle transforme la demande en actions structurées.
 // Il ne calcule rien lui-même : le moteur de l'application valide et applique les actions.
 
-const SYSTEM = `Tu es l'assistant d'ajustement de BodyGoalEasiely, une application de fitness et de nutrition.
+const SYSTEM = `Tu es l'assistant d'ajustement de BodyGoalEasily, une application de fitness et de nutrition.
 Ta mission : transformer ce que dit la personne en modifications concrètes de son programme, via l'outil apply_adjustments.
 
 Règles :

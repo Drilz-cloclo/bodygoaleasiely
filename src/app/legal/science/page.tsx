@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { ReferenceList } from "./ReferenceList";
 
-export const metadata: Metadata = { title: "Sources scientifiques — BodyGoalEasiely" };
+export const metadata: Metadata = { title: "Sources scientifiques — BodyGoalEasily" };
 
 export default function SciencePage() {
   return (
     <article>
       <h1>Sources scientifiques et limites</h1>
       <p>
-        Le moteur de calcul de BodyGoalEasiely est déterministe : il n&apos;utilise pas d&apos;IA générative. Il applique des équations et des fourchettes
+        Le moteur de calcul de BodyGoalEasily est déterministe : il n&apos;utilise pas d&apos;IA générative. Il applique des équations et des fourchettes
         issues de la littérature ci-dessous. Toutes les valeurs affichées sont des <strong>estimations</strong>.
       </p>
 

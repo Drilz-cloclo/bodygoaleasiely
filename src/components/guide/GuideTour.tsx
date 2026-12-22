@@ -383,7 +383,7 @@ function buildSteps(mode: Mode, active: number): Step[] {
       kicker: "Bienvenue",
       icon: Sparkles,
       title: "Ton coach physique, dans ta poche",
-      pitch: "BodyGoalEasiely transforme tes réponses en un plan complet, puis l'ajuste au fil de tes résultats. Voici l'essentiel en moins de 3 minutes.",
+      pitch: "BodyGoalEasily transforme tes réponses en un plan complet, puis l'ajuste au fil de tes résultats. Voici l'essentiel en moins de 3 minutes.",
       points: ["Un plan calculé pour toi, pas un programme copié-collé", "Entraînement et alimentation réunis au même endroit", "Tout reste modifiable, à tout moment"],
       tiers: [],
       mock: <WelcomeMock />,

@@ -7,10 +7,10 @@ import { ToastProvider } from "@/components/ui";
 import { PwaInit } from "@/components/app/PwaInit";
 
 export const metadata: Metadata = {
-  title: { default: "BodyGoalEasiely — Ton coach de transformation physique", template: "%s · BodyGoalEasiely" },
+  title: { default: "BodyGoalEasily — Ton coach de transformation physique", template: "%s · BodyGoalEasily" },
   description:
-    "BodyGoalEasiely analyse ton physique, ton mode de vie et tes objectifs pour générer un programme d'entraînement et d'alimentation réellement personnalisé, qui s'adapte à tes résultats.",
-  applicationName: "BodyGoalEasiely",
+    "BodyGoalEasily analyse ton physique, ton mode de vie et tes objectifs pour générer un programme d'entraînement et d'alimentation réellement personnalisé, qui s'adapte à tes résultats.",
+  applicationName: "BodyGoalEasily",
   appleWebApp: { capable: true, title: "BodyGoal", statusBarStyle: "black" },
   icons: {
     icon: [{ url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" }, { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],

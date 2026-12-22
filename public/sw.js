@@ -1,4 +1,4 @@
-// Service worker BodyGoalEasiely
+// Service worker BodyGoalEasily
 // - fichiers statiques (_next/static, icônes) : cache d'abord (ils sont versionnés)
 // - pages : réseau d'abord, copie en cache pour un usage hors ligne, page de secours sinon
 // - jamais de mise en cache des routes /api ni des requêtes vers d'autres domaines (Supabase, Stripe…)
