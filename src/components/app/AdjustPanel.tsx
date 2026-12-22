@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { Check, Loader2, Send, Sparkles, Undo2, X } from "lucide-react";
 import { Badge, Button, Textarea } from "@/components/ui";
 import { useApp, type PlanSnapshot } from "@/components/providers/AppProvider";
-import { adjustContextSummary, applyAdjustments, parseCommand, type AdjustAction } from "@/lib/engine";
+import { adjustContextSummary, applyAdjustments, GROUP_MUSCLES, MUSCLE_GROUP_FR, parseCommand, type AdjustAction } from "@/lib/engine";
+import type { MuscleGroup } from "@/lib/types";
 import { EXERCISES } from "@/data/exercises";
 import { FOODS } from "@/data/foods";
 import { hasFeature } from "@/lib/features";
@@ -26,6 +27,9 @@ interface Msg {
 
 const SUGGESTIONS = [
   "Les jambes c'est mon point fort, mes points faibles : dos et pecs",
+  "Je fais du foot le mardi",
+  "C'est trop dur en ce moment",
+  "Je veux sécher pour l'été",
   "Je préfère pecs-biceps / dos-triceps / jambes / épaules avec abdos à chaque séance",
   "Mes jours de salle changent chaque semaine",
   "Je peux y aller lundi, mercredi et samedi",
@@ -35,7 +39,19 @@ const SUGGESTIONS = [
   "J'ai tout le temps faim",
 ];
 
+const NOT_UNDERSTOOD = `Je n'ai pas compris quoi changer : rien n'a été modifié. Dis-le avec un réglage précis, par exemple :
+• Planning : « 4 séances par semaine », « pas le mardi », « rajoute une séance », « séances de 45 min »
+• Objectif et niveau : « je veux sécher », « prise de masse », « c'est trop dur », « programme plus intense »
+• Muscles : « mes bras sont trop petits », « les jambes c'est mon point fort », « PPL », « abdos à chaque séance »
+• Cardio et sport : « plus de cardio », « je fais du foot le mardi », « 20 min de course le dimanche »
+• Exercices : « je n'aime pas le squat », « plus de machines », « je n'ai pas de matériel »
+• Nutrition : « j'ai tout le temps faim », « je ne mange pas de viande », « je n'aime pas le thon », « 3 repas par jour »
+• Douleurs : « mon épaule me fait mal »`;
+
 const TRAINING_ACTIONS = new Set<AdjustAction["type"]>([
+  "add_extra_session",
+  "remove_extra_sessions",
+  "set_level",
   "set_split",
   "add_priority_muscles",
   "add_maintain_muscles",
@@ -152,9 +168,9 @@ export function AdjustPanel() {
         const parsed = parseCommand(text, { ...ctx, questionnaire: q });
         actions = parsed.actions;
         if (!parsed.understood) {
-          // Rien d'exploitable : l'information est gardée dans le profil (utile pour l'IA et le coach).
-          actions = [{ type: "add_note", text: text.slice(0, 200) }];
-          reply = "Je n'ai pas trouvé de réglage précis à modifier, alors je l'ai noté dans ton profil. Essaie par exemple : « je ne peux pas le mardi », « plus de machines », « je n'aime pas le thon », « 3 séances par semaine ».";
+          // Rien d'exploitable : on le dit franchement plutôt que de faire semblant d'avoir ajusté.
+          setMsgs((m) => [...m, { id: uid(), role: "assistant", content: NOT_UNDERSTOOD, source: "rules", note }]);
+          return;
         }
       }
       const result = applyAdjustments(q, actions, ctx);
@@ -167,7 +183,26 @@ export function AdjustPanel() {
           for (const r of t.rationale) if (/est remplacée par une séance|organisation recommandée utilisée/.test(r)) result.changes.push(r);
           const byId = new Map(t.days.map((d) => [d.id, d]));
           const week = (t.rotation ?? t.days.map((d) => d.id)).map((id) => byId.get(id)).filter((d): d is NonNullable<typeof d> => Boolean(d));
-          if (week.length) result.changes.push(`Ta semaine : ${week.map((d) => `${d.name} (~${d.estimatedMinutes} min)`).join(" → ")}.`);
+          const extras = t.days.filter((d) => d.extra);
+          const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
+          if (week.length)
+            result.changes.push(
+              `Ta semaine : ${week.map((d) => `${d.name} (~${d.estimatedMinutes} min)`).join(" → ")}${extras.length ? ` + en plus : ${extras.map((d) => `${d.name}${d.extra?.weekday !== undefined ? ` (${DAYS[d.extra.weekday]})` : ""}`).join(", ")}` : ""}.`,
+            );
+          // Effet visible sur le volume : séries par semaine avant → après.
+          const groups = [...new Set(actions.flatMap((a) => (a.type === "add_priority_muscles" || a.type === "add_maintain_muscles" || (a.type === "add_extra_session" && a.text === "booster") ? (a.ids ?? []) : [])))].filter((g): g is MuscleGroup => g in GROUP_MUSCLES);
+          const sets = (vol: Partial<Record<string, number>>, g: MuscleGroup) => GROUP_MUSCLES[g].reduce((n, m) => n + (vol[m] ?? 0), 0);
+          for (const g of groups) {
+            const a = Math.round(sets(plan.training.weeklyVolume, g));
+            const b = Math.round(sets(t.weeklyVolume, g));
+            if (a !== b) result.changes.push(`${MUSCLE_GROUP_FR[g][0].toUpperCase()}${MUSCLE_GROUP_FR[g].slice(1)} : ${a} → ${b} séries par semaine.`);
+          }
+          if (actions.some((a) => a.type === "set_level") && !groups.length) {
+            const total = (vol: Partial<Record<string, number>>) => Math.round(Object.values(vol).reduce<number>((n, v) => n + (v ?? 0), 0));
+            const a = total(plan.training.weeklyVolume);
+            const b = total(t.weeklyVolume);
+            if (a !== b) result.changes.push(`Volume total : ${a} → ${b} séries par semaine.`);
+          }
         }
         if (result.calories !== undefined && result.calories !== null && next.nutrition.calories !== result.calories)
           result.changes.push(`Calories ajustées à ${next.nutrition.calories} kcal pour rester dans les limites de sécurité.`);

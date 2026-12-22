@@ -249,7 +249,17 @@ Bilan du lundi au dimanche tiré du journal, et journée conseillée pour boucle
   points faibles / forts, abdos à chaque séance). Les points faibles et forts sont repérés par proximité d'indices (« point fort »,
   « en retard », « remplacer par », « deux séances de… ») ; des noms de splits cités comme simples exemples ne changent rien, seule
   une préférence exprimée (« moi j'aime… », « je préfère… ») est appliquée. Après l'ajustement, la fenêtre affiche la nouvelle
-  semaine et la durée estimée de chaque séance.
+  semaine, les séances en plus, la durée estimée de chaque séance et l'effet sur le volume (« Bras : 9 → 19 séries par semaine »).
+- L'analyseur reconnaît aussi : l'objectif (« sécher », « prise de masse », « perdre du gras et prendre du muscle » → recomposition,
+  « plus fort »), le niveau (« trop dur », « épuisé », « je reprends » → allégé ; « trop facile » → plus exigeant), « rajoute /
+  enlève une séance », les nombres en lettres, « demi-heure », le cardio et les sports pratiqués à côté (« plus de cardio », « je fais
+  du foot le mardi », « 20 min de course le dimanche » → séance en plus, une par jour cité, sans toucher aux jours de muscu), le rappel
+  ciblé (« une séance de rappel bras cette semaine »), « je ne mange pas de viande » (végétarien), « pas de matériel » (poids du corps),
+  « me fait mal ». Un muscle seul n'est jamais pris pour un exercice à retirer (« plus de bras » = point faible). Une phrase sans
+  réglage reconnaissable n'est pas appliquée : la fenêtre le dit et propose des exemples, au lieu de faire semblant.
+- Points faibles avec des séances courtes : l'exercice ajouté pour le point faible reste dans la limite d'exercices de la séance ;
+  pour tenir dans le temps, le moteur réduit d'abord les séries des mouvements principaux (4 → 3, puis 2) et retire un secondaire
+  dont le muscle reste travaillé, avant de toucher au point faible (gardé tant que la séance a au moins 4 exercices).
 - Les actions sont **validées par le moteur** (identifiants connus, valeurs bornées : 2-6 séances, 30/45/60/90 min, 2-5 repas,
   ±300 kcal par demande) puis le plan est régénéré par `rebuildPlan`, qui conserve la date du cycle, les remplacements d'exercices
   encore compatibles et l'objectif de pas, et applique `calorieBounds`. Le modèle ne calcule jamais lui-même calories ou programme.

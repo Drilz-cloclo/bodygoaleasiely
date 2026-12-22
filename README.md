@@ -97,6 +97,8 @@ Le bucket `progress-photos` est privé ; chaque utilisateur n'accède qu'à son 
 - Sans compte Supabase (mode local), les routes IA ne peuvent pas vérifier l'identité : un plafond quotidien global protège la clé
   (`AI_DAILY_LIMIT`, 300 demandes par défaut et par instance). Pour un usage public, configurer Supabase (forfaits vérifiés côté serveur).
 - Développement local sans clé : se connecter avec `ant auth login` (compte Claude Console), puis définir `COACH_LLM_ENABLED=1`.
+- Avec Supabase, l'identité et le forfait sont vérifiés avec le jeton de la personne et la clé publique (la RLS ne laisse lire que
+  son propre profil) : la clé service role n'est pas nécessaire pour les routes IA.
 - Modèle : `claude-opus-5-5` par défaut, modifiable avec `COACH_MODEL`.
 - Le **repli côté serveur** est activé (`fallbacks: "default"`) : si le modèle principal décline une demande, l'API la reroute vers un
   autre modèle. Si la réponse reste un refus, l'application affiche l'analyse du moteur à la place.

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { askCoachLlm, isLlmConfigured } from "@/lib/services/coachLLM";
-import { getServiceClient, userFromRequest } from "@/lib/supabase/server";
+import { callerTier } from "@/lib/supabase/server";
 import type { CoachContext } from "@/lib/engine/coach";
 
 export const dynamic = "force-dynamic";
@@ -31,12 +31,10 @@ export async function POST(req: Request) {
   if (!isLlmConfigured()) return NextResponse.json({ fallback: true, reason: "not_configured" }, { status: 501 });
 
   let userKey = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const service = getServiceClient();
   if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    const user = await userFromRequest(req);
-    if (!user || !service) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
-    const { data: profile } = await service.from("profiles").select("tier").eq("id", user.id).single();
-    if (profile?.tier !== "elite") return NextResponse.json({ error: "Le coach IA est inclus dans le forfait Elite." }, { status: 403 });
+    const user = await callerTier(req);
+    if (!user) return NextResponse.json({ error: "Authentification requise." }, { status: 401 });
+    if (user.tier !== "elite") return NextResponse.json({ error: "Le coach IA est inclus dans le forfait Elite." }, { status: 403 });
     userKey = user.id;
   }
   if (rateLimited(userKey)) return NextResponse.json({ fallback: true, reason: "rate_limited", message: "Trop de questions en peu de temps : réessaie dans quelques minutes." }, { status: 429 });

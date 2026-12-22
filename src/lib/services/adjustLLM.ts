@@ -21,6 +21,7 @@ Règles :
 - Le moteur ajuste lui-même le nombre de séries et d'exercices pour tenir dans la durée de séance ; n'invente pas de volume.
 - Calories : le moteur borne toujours les valeurs (plancher de sécurité, déficit maximal). N'encourage jamais un régime extrême. Pour la faim, préfère adjust_calories de +100 à +200.
 - Douleur : ajoute la zone (add_injuries) et conseille de consulter un professionnel si elle persiste. Ne pose jamais de diagnostic.
+- « Rajoute une séance » (muscu, chaque semaine) : set_sessions_per_week +1. Cardio, sport à côté ou rappel ciblé : add_extra_session. Objectif (sécher, prise de masse, force…) : set_goal.
 - Toute information utile qui ne correspond à aucune action (horaires, contraintes, goûts) : add_note.
 - "reply" : 1 à 3 phrases en français, tutoiement, ton chaleureux et concret, qui disent ce qui change. Ne promets jamais de résultat.
 - Si la demande est une simple question sans changement, réponds dans "reply" avec une liste d'actions vide.`;
@@ -64,7 +65,9 @@ set_diet text "omnivore"|"vegetarian"|"vegan"|"pescatarian"|"halal"|"no_pork" ·
 set_meals_per_day number 2–5 · set_calories number · adjust_calories number (-300..300) · reset_calories · set_steps number
 add_injuries / remove_injuries ids parmi shoulder, knee, lower_back, wrist_elbow, hip, neck, ankle · set_goal text muscle_gain|fat_loss|recomposition|strength|endurance · add_note text
 set_split text parmi ${SPLIT_CATALOG.map((c) => `${c.id} (${c.name}, ${c.minDays === c.maxDays ? c.minDays : `${c.minDays}-${c.maxDays}`} séances)`).join(", ")}, ou "auto" (recommandation du moteur)
-add_priority_muscles / add_maintain_muscles ids parmi chest, back, shoulders, arms, legs, glutes, abs · clear_muscle_priorities · set_abs_every_session number 1|0`;
+add_priority_muscles / add_maintain_muscles ids parmi chest, back, shoulders, arms, legs, glutes, abs · clear_muscle_priorities · set_abs_every_session number 1|0
+add_extra_session text "cardio"|"booster"|"full" + number minutes (20/30/45/60/90) + days [jour] facultatif + ids : pour cardio un type parmi walk, run, bike, swim, rowing, hiit, sport, elliptical et l'intensité "light"|"hard" (sinon modérée) ; pour booster 1 à 3 groupes musculaires ; ajoute "once" si c'est seulement cette semaine. Une activité pratiquée à côté (foot le mardi, vélo…) = add_extra_session cardio, une action par jour.
+remove_extra_sessions ids parmi cardio, booster, full · set_level text "up"|"down"|"beginner"|"intermediate"|"advanced" (programme trop dur / épuisé / reprise → down ; trop facile → up)`;
 
 export type AdjustTurn = { role: "user" | "assistant"; content: string };
 

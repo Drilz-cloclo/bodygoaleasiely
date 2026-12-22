@@ -613,10 +613,14 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
       // Points forts : on garde les mouvements principaux, on retire les compléments.
       slots = slots.filter((sl) => !(sl.role === "accessory" && maintain.includes(PATTERN_GROUP[sl.pattern] as MuscleGroup)));
       // Points faibles travaillés dans cette séance : un exercice de plus, placé avant les compléments.
-      const extra = priority.filter((g) => g !== "abs" && tpl.groups.includes(g) && !(tpl.major.length === 1 && tpl.major[0] === g)).slice(0, 2).map((g, i) => s(`${key}-pf${i}`, GROUP_SLOTS[g][2][0], "accessory", true));
+      // Bras : biceps et triceps en alternance d'une séance à l'autre.
+      const dayIdx = Math.max(0, uniqueKeys.indexOf(key));
+      const pattern = (g: MuscleGroup) => (g === "arms" ? (["biceps", "triceps"] as const)[dayIdx % 2] : GROUP_SLOTS[g][2][0]);
+      const extra = priority.filter((g) => g !== "abs" && tpl.groups.includes(g) && !(tpl.major.length === 1 && tpl.major[0] === g)).slice(0, 2).map((g, i) => s(`${key}-pf${i}`, pattern(g), "accessory", true));
       if (extra.length) {
+        // Toujours dans la limite d'exercices de la séance (sinon le point faible serait coupé en premier).
         const at = slots.findIndex((sl) => sl.role === "accessory");
-        slots.splice(at < 0 ? slots.length : at, 0, ...extra);
+        slots.splice(Math.min(at < 0 ? slots.length : at, Math.max(2, maxEx - extra.length)), 0, ...extra);
       }
     }
     // Objectif performance : ajout d'un exercice de puissance en début de séance jambes/full body
@@ -734,11 +738,19 @@ export function generateTrainingProgram(q: Questionnaire, age: number, phaseIsCu
         () => drop(last((p) => p.role === "accessory" && !isProtected(p)), 4),
         () => dec(last((p) => p.role === "secondary" && p.sets > 2 && !isProtected(p))),
         () => dec(last((p) => p.role !== "main" && p.sets > 2 && !isAdded(p))),
-        () => drop(last((p) => p.role === "accessory" && !isAdded(p)), 3),
-        // Place pour un exercice ajouté : les principaux passent de 4 à 3 séries, puis on retire un secondaire
-        // dont le groupe musculaire reste travaillé dans la séance (jamais le seul exercice du dos, par ex.).
-        () => day.exercises.some(isAdded) && dec(last((p) => p.role === "main" && p.sets > 3)),
-        () => day.exercises.some(isAdded) && drop(last((p) => p.role === "secondary" && !isProtected(p) && coveredElsewhere(p)), 3),
+        () => drop(last((p) => p.role === "accessory" && !isProtected(p)), 3),
+        // Place pour un exercice ajouté ou un point faible : les principaux passent de 4 à 3 séries, puis on retire
+        // un secondaire dont le groupe musculaire reste travaillé dans la séance (jamais le seul exercice du dos, par ex.).
+        () => day.exercises.some(isProtected) && dec(last((p) => p.role === "main" && p.sets > 3)),
+        () => day.exercises.some(isProtected) && drop(last((p) => p.role === "secondary" && !isProtected(p) && coveredElsewhere(p)), 3),
+        // Séance très courte avec un point faible : les principaux descendent à 2 séries avant de couper le point faible.
+        () => day.exercises.some(isProtected) && dec(last((p) => p.role === "main" && p.sets > 2)),
+        () => day.exercises.some(isProtected) && dec(last((p) => p.role === "secondary" && p.sets > 2 && !isProtected(p))),
+        () => {
+          // Un point faible n'est retiré que si la séance garde au moins 4 exercices (comme sans priorité).
+          const p = last((x) => x.role === "accessory" && !isAdded(x));
+          return drop(p, p && isProtected(p) ? 4 : 3);
+        },
         () => dec(last((p) => p.role === "main" && p.sets > 2)),
         () => dec(last((p) => isAdded(p) && p.sets > 2)),
       ];

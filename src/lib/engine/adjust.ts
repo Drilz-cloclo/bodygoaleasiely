@@ -1,4 +1,5 @@
-import type { Allergen, Diet, EquipmentPref, Exercise, Food, Goal, InjuryArea, MuscleGroup, Questionnaire, TrainingLocation, TrainingProgram } from "@/lib/types";
+import type { Allergen, CardioType, Diet, EquipmentPref, Exercise, ExtraSession, Food, Goal, InjuryArea, Level, MuscleGroup, Questionnaire, TrainingLocation, TrainingProgram } from "@/lib/types";
+import { CARDIO_FR, weekMondayISO } from "./energy";
 import { MUSCLE_GROUPS, SPLIT_CATALOG, WEEK_LAYOUT, exerciseGroup, groupList, normalizeDays } from "./training";
 
 // Ajustements instantanés : le modèle de langage (ou l'analyseur à règles, sans clé d'API)
@@ -35,6 +36,9 @@ export const ACTION_TYPES = [
   "add_maintain_muscles",
   "clear_muscle_priorities",
   "set_abs_every_session",
+  "add_extra_session",
+  "remove_extra_sessions",
+  "set_level",
   "add_note",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
@@ -81,6 +85,11 @@ const PREF_FR: Record<EquipmentPref, string> = { machines: "machines guidées et
 const GOALS: Goal[] = ["muscle_gain", "fat_loss", "recomposition", "strength", "endurance"];
 const GOAL_FR: Record<Goal, string> = { muscle_gain: "prise de muscle", fat_loss: "perte de graisse", recomposition: "recomposition", strength: "force", endurance: "endurance" };
 const MINUTES = [30, 45, 60, 90] as const;
+const EXTRA_MINUTES = [20, 30, 45, 60, 90] as const;
+const CARDIO_TYPES: CardioType[] = ["walk", "run", "bike", "swim", "rowing", "hiit", "sport", "elliptical"];
+const LEVELS: Level[] = ["beginner", "intermediate", "advanced"];
+const LEVEL_FR: Record<Level, string> = { beginner: "débutant", intermediate: "intermédiaire", advanced: "avancé" };
+const GROUP_FR: Record<MuscleGroup, string> = { chest: "pecs", back: "dos", shoulders: "épaules", arms: "bras", legs: "jambes", glutes: "fessiers", abs: "abdos" };
 
 const dayList = (days: number[]) => days.map((d) => DAY_NAMES[d]).join(", ");
 const clampInt = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n)));
@@ -369,6 +378,66 @@ export function applyAdjustments(q0: Questionnaire, actions: AdjustAction[], ctx
         q = { ...q, absEverySession: on };
         break;
       }
+      case "add_extra_session": {
+        const kind = a.text === "cardio" || a.text === "booster" || a.text === "full" ? a.text : null;
+        if (!kind) break;
+        const list = q.extraSessions ?? [];
+        if (list.length >= 4) {
+          ignored.push("Tu as déjà 4 séances en plus : retire-en une dans Entraînement avant d'en ajouter.");
+          break;
+        }
+        const ids = a.ids ?? [];
+        const minutes = EXTRA_MINUTES.reduce((best, x) => (Math.abs(x - (a.number ?? (kind === "booster" ? 30 : 45))) < Math.abs(best - (a.number ?? (kind === "booster" ? 30 : 45))) ? x : best), 30 as ExtraSession["minutes"]);
+        const weekday = a.days?.length === 1 && a.days[0] >= 0 && a.days[0] <= 6 ? a.days[0] : undefined;
+        const once = ids.includes("once") ? weekMondayISO(new Date()) : undefined;
+        const extra: ExtraSession = { id: `x${Date.now().toString(36)}${list.length}`, kind, minutes };
+        if (kind === "cardio") {
+          extra.cardio = (ids.find((x) => CARDIO_TYPES.includes(x as CardioType)) as CardioType | undefined) ?? "bike";
+          extra.intensity = ids.includes("hard") ? "hard" : ids.includes("light") ? "light" : "moderate";
+        }
+        if (kind === "booster") {
+          const focus = ids.filter((x): x is MuscleGroup => (MUSCLE_GROUPS as readonly string[]).includes(x)).slice(0, 3);
+          if (!focus.length) {
+            ignored.push("Séance de rappel : précise le ou les muscles à travailler (ex. « une séance de rappel bras »).");
+            break;
+          }
+          extra.focus = focus;
+        }
+        if (weekday !== undefined) extra.weekday = weekday;
+        if (once) extra.once = once;
+        q = { ...q, extraSessions: [...list, extra] };
+        const what = kind === "cardio" ? `cardio (${CARDIO_FR[extra.cardio!]}, ${minutes} min)` : kind === "booster" ? `rappel ${extra.focus!.map((g) => GROUP_FR[g]).join(" + ")} (${minutes} min)` : `séance complète (${minutes} min)`;
+        changes.push(`Séance en plus ${once ? "cette semaine" : "chaque semaine"} : ${what}${weekday !== undefined ? ` le ${DAY_NAMES[weekday]}` : ""}. Calories${once ? " de la semaine" : ""}, volume et délai estimé recalculés.`);
+        break;
+      }
+      case "remove_extra_sessions": {
+        const list = q.extraSessions ?? [];
+        const kinds = (a.ids ?? []).filter((x) => x === "cardio" || x === "booster" || x === "full");
+        const keep = kinds.length ? list.filter((e) => !kinds.includes(e.kind)) : [];
+        if (keep.length === list.length) {
+          if (list.length === 0) ignored.push("Tu n'as pas de séance en plus à retirer.");
+          break;
+        }
+        q = { ...q, extraSessions: keep };
+        changes.push(`${list.length - keep.length} séance${list.length - keep.length > 1 ? "s" : ""} en plus retirée${list.length - keep.length > 1 ? "s" : ""} : calories et programme recalculés.`);
+        break;
+      }
+      case "set_level": {
+        const i = LEVELS.indexOf(q.level);
+        const target = a.text === "up" ? LEVELS[Math.min(2, i + 1)] : a.text === "down" ? LEVELS[Math.max(0, i - 1)] : LEVELS.includes(a.text as Level) ? (a.text as Level) : null;
+        if (!target) break;
+        if (target === q.level) {
+          if (a.text === "down" && q.sessionMinutes > 30) {
+            const m = MINUTES[Math.max(0, MINUTES.indexOf(q.sessionMinutes) - 1)];
+            q = { ...q, sessionMinutes: m };
+            changes.push(`Programme allégé : séances d'environ ${m} minutes, avec moins de séries.`);
+          } else ignored.push(a.text === "up" ? "Ton programme est déjà au niveau le plus exigeant : ajoute plutôt une séance ou des minutes." : "Ton programme est déjà au niveau le plus doux.");
+          break;
+        }
+        q = { ...q, level: target };
+        changes.push(`Programme ${LEVELS.indexOf(target) > i ? "plus exigeant" : "allégé"} : niveau ${LEVEL_FR[target]} (séries, volume et charges conseillées recalculés).`);
+        break;
+      }
       case "add_note": {
         const t = (a.text ?? "").trim();
         if (!t) break;
@@ -458,7 +527,7 @@ function matchByName<T extends { id: string; name: string }>(phrase: string, ite
 const INJURY_WORDS: [RegExp, InjuryArea][] = [
   [/epaule/, "shoulder"],
   [/genou/, "knee"],
-  [/(bas du dos|lombaire|dos)/, "lower_back"],
+  [/(bas du dos|lombaire|dos|sciatique|lumbago|hernie)/, "lower_back"],
   [/(poignet|coude)/, "wrist_elbow"],
   [/hanche/, "hip"],
   [/(nuque|cou\b|cervical)/, "neck"],
@@ -519,9 +588,11 @@ const GROUP_WORDS: [RegExp, MuscleGroup][] = [
   [/\b(abdos?|abdominaux|sangle abdominale)\b/g, "abs"],
 ];
 // Indices : faible = à prioriser, fort = à entretenir. « before » : le muscle peut être cité avant (« les jambes, c'est mon point fort »).
-const CUES: { re: RegExp; kind: "weak" | "strong"; before: boolean }[] = [
+const CUES: { re: RegExp; kind: "weak" | "strong"; before: boolean; onlyBefore?: boolean }[] = [
   { re: /points? faibles?|en retard|a la traine|(mon|mes) retard/g, kind: "weak", before: true },
   { re: /prioris\w*|priorite (aux?|sur)|insist\w* sur|developp\w*|ameliorer|faire progresser|remplac\w* (par|avec)|mets? plus de|plus de (volume|seances?|travail|series) (pour|sur|de|du|des|en)?|je veux plus de|rajoute\w* (des seances? |du |de la )?/g, kind: "weak", before: false },
+  { re: /trop (petits?|petites?|faibles?|fins?|fines?|maigres?)|pas assez (developpes?|muscles?|gros(ses)?|larges?)|(sont|est) (petits?|petites?|faibles?|fins?|plats?)|ne (grossissent|poussent|progressent) pas|ne (grossit|pousse|progresse) pas/g, kind: "weak", before: true, onlyBefore: true },
+  { re: /\b(petits?|petites?|faibles?) (?=(pecs?|pectoraux|dos|epaules?|bras|biceps|triceps|jambes?|cuisses?|mollets?|fessiers?|fesses?|abdos?))|plus gros(ses)?|plus larges?|plus muscle\w*|plus dessine\w*|bosser|travailler (plus |davantage |surtout )?|muscler|renforcer|grossir|gonfler|faire pousser|faire grossir/g, kind: "weak", before: false },
   { re: /points? forts?|deja (tres |bien |assez )?(developpes?|muscles?|gros(ses)?)|en avance/g, kind: "strong", before: true },
   { re: /(deux|2) seances? (de |d')?|(trop|moins) (de |d')(seances? (de |d')?|volume (pour |sur |de |en )?|series (pour |sur |de |en )?)?|pas besoin de (travailler )?(autant )?(de |les )?/g, kind: "strong", before: false },
 ];
@@ -537,8 +608,8 @@ export function detectPriorities(t: string): { priority: MuscleGroup[]; maintain
     }
   }
   mentions.sort((a, b) => a.start - b.start);
-  const cues: { kind: "weak" | "strong"; before: boolean; start: number; end: number }[] = [];
-  for (const c of CUES) for (const m of t.matchAll(c.re)) cues.push({ kind: c.kind, before: c.before, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
+  const cues: { kind: "weak" | "strong"; before: boolean; onlyBefore?: boolean; start: number; end: number }[] = [];
+  for (const c of CUES) for (const m of t.matchAll(c.re)) cues.push({ kind: c.kind, before: c.before, onlyBefore: c.onlyBefore, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
   cues.sort((a, b) => a.start - b.start);
   const priority = new Set<MuscleGroup>();
   const maintain = new Set<MuscleGroup>();
@@ -555,7 +626,7 @@ export function detectPriorities(t: string): { priority: MuscleGroup[]; maintain
   for (const c of cues) {
     const nextCue = cues.find((x) => x.start >= c.end);
     const after = mentions.filter((m) => m.start >= c.end && m.start - c.end <= 30 && (!nextCue || m.start < nextCue.start) && !/[.!?]/.test(t.slice(c.end, m.start)));
-    let picked = chain(after);
+    let picked = c.onlyBefore ? [] : chain(after);
     if (!picked.length && c.before) {
       const prevCue = [...cues].reverse().find((x) => x.end <= c.start);
       const before = mentions.filter((m) => m.end <= c.start && c.start - m.end <= 60 && (!prevCue || m.start >= prevCue.end || prevCue.kind === c.kind) && !/[.!?]/.test(t.slice(m.end, c.start)));
@@ -567,6 +638,30 @@ export function detectPriorities(t: string): { priority: MuscleGroup[]; maintain
   return { priority: [...priority], maintain: [...maintain] };
 }
 
+
+const NUM_WORDS: [RegExp, string][] = [[/\bdeux\b/g, "2"], [/\btrois\b/g, "3"], [/\bquatre\b/g, "4"], [/\bcinq\b/g, "5"], [/\bsix\b/g, "6"]];
+const numberWords = (t: string) => NUM_WORDS.reduce((acc, [re, d]) => acc.replace(re, d), t);
+
+// Activités cardio et sports (pour « plus de cardio », « je fais du vélo le mercredi »…).
+const CARDIO_WORDS: [RegExp, CardioType][] = [
+  [/\b(velo|vtt|spinning|cyclisme)\b/, "bike"],
+  [/\b(course a pied|course(?!s)|courir|footing|jogging|running|run)\b/, "run"],
+  [/\b(natation|nager|piscine)\b/, "swim"],
+  [/\brameur\b/, "rowing"],
+  [/\belliptique\b/, "elliptical"],
+  [/\b(hiit|fractionne|tabata)\b/, "hiit"],
+  [/\b(marche rapide|marcher|randonnee|rando|balade)\b/, "walk"],
+  [/\b(foot|football|basket|tennis|padel|squash|boxe|rugby|handball|volley|danse|escalade|judo|karate|mma|crossfit|arts? martia\w*)\b/, "sport"],
+];
+const CARDIO_ANY = /\bcardio\b|\b(velo|vtt|spinning|cyclisme|course a pied|course(?!s)|courir|footing|jogging|running|natation|nager|piscine|rameur|elliptique|hiit|fractionne|tabata|marche rapide|marcher|randonnee|rando|balade|foot|football|basket|tennis|padel|squash|boxe|rugby|handball|volley|danse|escalade|judo|karate|mma|crossfit)\b/;
+const GROUP_TOKEN = /^(pecs?|pectoraux|poitrine|dos|dorsaux|lats?|epaules?|deltoides?|delts?|bras|biceps|triceps|jambes?|cuisses?|quadri\w*|ischio\w*|mollets?|legs?|fessiers?|fesses?|glutes?|abdos?|abdominaux)$/;
+const FILLER = new Set([...STOP, "gros", "grosses", "petit", "petits", "aussi", "encore", "sont", "est", "j'ai", "trop", "faible", "faibles"]);
+/** La proposition ne contient que des noms de muscles (« plus de bras ») : ce n'est pas un exercice à retirer. */
+const onlyMuscles = (phrase: string) => {
+  const w = phrase.split(/[^a-z']+/).filter((x) => x && !FILLER.has(x));
+  return w.length > 0 && w.every((x) => GROUP_TOKEN.test(x));
+};
+
 export interface ParseResult {
   actions: AdjustAction[];
   understood: boolean;
@@ -574,9 +669,16 @@ export interface ParseResult {
 
 /** Interprète une demande en français sans modèle de langage (repli gratuit et hors ligne). */
 export function parseCommand(text: string, ctx: AdjustContext & { questionnaire: Questionnaire }): ParseResult {
-  const t = norm(text);
+  const t = numberWords(norm(text));
   const actions: AdjustAction[] = [];
   const q = ctx.questionnaire;
+
+  // --- Cardio et sports à côté : séance en plus (et non retrait de l'exercice cardio)
+  const cardioMention = CARDIO_ANY.test(t);
+  const cardioNeg = /(pas de|sans|enleve\w*|retire\w*|supprime\w*|deteste|n'aime pas|aime pas|stop|arrete\w*|moins de)\s+(le |du |la |les |l')?(cardio|velo|course|natation|rameur|elliptique|hiit|footing)|(ne|n')\s*(\w+\s+)?plus (de |d')?(cardio|velo|course|natation|rameur)/.test(t);
+  const cardioPos = cardioMention && !cardioNeg && /(plus de|ajout|rajout|je fais|je fait|je vais|je pratique|j'ai |en plus|aussi|davantage|un peu|du |de la |seance|faire|pratique|veux|voudrais|aimerais|inclu|mets?\b|mettre)/.test(t);
+  let cardioMinutes: number | null = null;
+  const timeRe = /(\d{2,3})\s*(min|minutes|mn)\b|\b(1|une) ?h(eure)?\b/;
 
   // --- Planning
   const flexible = /(flexible|souple|pas (toujours )?les memes jours|jamais les memes jours|jours? differents?|ca (change|varie)|(chang|vari)\w* (chaque|toutes les|d'une|selon les?) semaine|varie selon|pas (de|d'horaires?) fixes?|quand je peux|au feeling|horaires? (decales?|variables?)|planning variable|emploi du temps (change|variable))/.test(t);
@@ -589,31 +691,73 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
     if (new RegExp(`\\b${d}s?\\b`).test(t)) mentioned.push(i);
   });
   if (/\bweek-?end\b/.test(t)) mentioned.push(5, 6);
-  if (mentioned.length && !flexible) {
+  if (cardioPos) {
+    const m = t.match(timeRe);
+    if (m) cardioMinutes = m[1] ? Number(m[1]) : 60;
+    const type = CARDIO_WORDS.find(([re]) => re.test(t))?.[1] ?? "bike";
+    const ids: string[] = [type];
+    if (/(intense|soutenu|a fond|fractionne|hiit|tabata)/.test(t)) ids.push("hard");
+    else if (/(leger|tranquille|doux|facile|zone 2|balade)/.test(t)) ids.push("light");
+    if (/(cette semaine|ponctuel|exceptionnel|juste une fois|une seule fois)/.test(t)) ids.push("once");
+    const minutes = cardioMinutes ?? (type === "sport" ? 60 : type === "walk" ? 45 : 30);
+    const days = [...new Set(mentioned)].slice(0, 3);
+    if (days.length) for (const d of days) actions.push({ type: "add_extra_session", text: "cardio", number: minutes, ids, days: [d] });
+    else actions.push({ type: "add_extra_session", text: "cardio", number: minutes, ids });
+  } else if (cardioNeg && (q.extraSessions ?? []).some((e) => e.kind === "cardio")) actions.push({ type: "remove_extra_sessions", ids: ["cardio"] });
+
+  if (mentioned.length && !flexible && !cardioPos) {
     const negative = /(pas (le |la |les )?(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|week)|sauf|jamais|indisponible|impossible|ne peux pas|peux pas|pas dispo|travaille le|bosse le)/.test(t);
     if (negative) actions.push({ type: "avoid_training_days", days: normalizeDays(mentioned) });
     else if (mentioned.length >= 2) actions.push({ type: "set_training_days", days: normalizeDays(mentioned) });
   }
 
   // --- Volume
-  const sessions = t.match(/(\d)\s*(seances?|fois|entrainements?|jours?)\s*(par|\/|a la|chaque)\s*semaine/) ?? t.match(/(\d)\s*seances?\b(?!\s*(de |d')?(jambes?|pecs?|pectoraux|dos|bras|epaules?|abdos?|fessiers?|haut|bas|legs?|push|pull|full|cardio))/);
+  const sessions =
+    t.match(/(\d)\s*(seances?|fois|entrainements?|jours?)\s*(par|\/|a la|chaque)\s*semaine/) ??
+    t.match(/(\d)\s*seances?\b(?!\s*(de |d')?(jambes?|pecs?|pectoraux|dos|bras|epaules?|abdos?|fessiers?|haut|bas|legs?|push|pull|full|cardio|rappel))/) ??
+    (/(entrain|salle|muscu|sport|seance|programme)/.test(t) && !/par jour/.test(t) && !cardioPos ? t.match(/\b(\d)\s*(jours|fois)\b/) : null);
+  const groupsInText = GROUP_WORDS.flatMap(([re, g]) => (t.match(new RegExp(re.source)) ? [g] : []));
+  const addOne = /\b(rajout|ajout|refai|mets?|mettre)\w* (encore )?une (autre )?seance|une seance (de plus|en plus|supplementaire)|seance supplementaire|une de plus|(faire|veux|voudrais|aimerais) (faire )?(encore )?une (autre )?seance (de plus|en plus|par semaine)/.test(t);
+  const separateLegs = /(seance|journee|jour) (de |des |pour les )?jambes? (separee|a part|dediee|seule)|jambes? (a part|separement|dans une seance a part)/.test(t);
+  if (separateLegs) {
+    if ((ctx.program?.splitId ?? "full_body") === "full_body") actions.push({ type: "set_split", text: "upper_lower" });
+    else actions.push({ type: "add_note", text: "Souhaite une séance jambes dédiée." });
+  }
+  const removeOne = /\b(enlev|retir|supprim|vir)\w* une seance|une seance (de moins|en moins)|moins de seances|une de moins/.test(t);
   if (sessions && !actions.some((a) => a.type === "set_training_days")) actions.push({ type: "set_sessions_per_week", number: Number(sessions[1]) });
+  else if (addOne && !cardioPos) {
+    const once = /(cette semaine|ponctuel|exceptionnel|juste une fois)/.test(t);
+    const rappel = /rappel|petite seance|courte|seance de (\w+ )?(bras|pecs?|dos|epaules?|abdos?|fessiers?|jambes?|mollets?|biceps|triceps)/.test(t);
+    if (groupsInText.length && rappel) actions.push({ type: "add_extra_session", text: "booster", number: 30, ids: [...[...new Set(groupsInText)].slice(0, 3), ...(once ? ["once"] : [])] });
+    else if (once) actions.push({ type: "add_extra_session", text: "full", number: q.sessionMinutes, ids: ["once"] });
+    else actions.push({ type: "set_sessions_per_week", number: Math.min(6, q.daysPerWeek + 1) });
+  } else if (removeOne) {
+    if (/en plus/.test(t) && (q.extraSessions ?? []).length) actions.push({ type: "remove_extra_sessions", ids: ["cardio", "booster", "full"] });
+    else actions.push({ type: "set_sessions_per_week", number: Math.max(2, q.daysPerWeek - 1) });
+  }
   const hm = t.match(/\b(1|une) ?h(eure)?s? ?(et demi(e)?|30)\b/);
   const min = t.match(/(\d{2,3})\s*(min|minutes|mn)\b/);
-  if (hm) actions.push({ type: "set_session_minutes", number: 90 });
+  const stepUp = MINUTES[Math.min(3, MINUTES.indexOf(q.sessionMinutes) + 1)];
+  if (cardioMinutes !== null) {
+    /* les minutes citées concernent le cardio */
+  } else if (hm) actions.push({ type: "set_session_minutes", number: 90 });
+  else if (/demi ?-?heure/.test(t)) actions.push({ type: "set_session_minutes", number: 30 });
+  else if (/3 quarts? d'heure|trois quarts? d'heure/.test(t)) actions.push({ type: "set_session_minutes", number: 45 });
   else if (min) actions.push({ type: "set_session_minutes", number: Number(min[1]) });
+  else if (/seances? (plus )?longues?|plus longtemps|davantage de temps|j'ai (plus de|du) temps( en plus)?\b(?! le)/.test(t) && !/(n'ai|j'ai) plus le temps/.test(t)) actions.push({ type: "set_session_minutes", number: stepUp });
   else if (/\b(1|une) ?h(eure)?\b/.test(t) && /seance|entrainement|duree|temps/.test(t)) actions.push({ type: "set_session_minutes", number: 60 });
-  else if (/seances? (plus )?courtes?|moins de temps|pas le temps/.test(t)) actions.push({ type: "set_session_minutes", number: Math.max(30, q.sessionMinutes - 15) });
+  else if (/seances? (plus )?courtes?|moins de temps|pas le temps|plus le temps|peu de temps|pas beaucoup de temps|pressee?|vite fait/.test(t)) actions.push({ type: "set_session_minutes", number: Math.max(30, q.sessionMinutes - 15) });
 
   // --- Matériel
   if (/(machines?|guide(e|s)?|smith|poulies?)/.test(t) && /(plus de|prefere|privilegie|que des|uniquement|surtout|davantage|j'aime|aime bien|mets?)/.test(t) && !/(pas de|sans|moins de|deteste|aime pas|n'aime pas)\s+(les )?machines?/.test(t))
     actions.push({ type: "set_equipment_pref", text: "machines" });
   else if (/(poids libres?|halteres|barres?\b)/.test(t) && /(plus de|prefere|privilegie|que des|uniquement|surtout)/.test(t)) actions.push({ type: "set_equipment_pref", text: "free" });
-  if (/(a la maison|chez moi|a domicile)/.test(t) && !mentioned.length) actions.push({ type: "set_location", text: /(sans materiel|poids du corps|rien chez moi|pas de materiel)/.test(t) ? "home_bodyweight" : "home_equipment" });
+  if (/((pas de|aucun|sans|n'ai pas de|ai pas de) (materiel|equipement|halteres?|salle)|rien (a la maison|chez moi)|(qu'au|au) poids du corps|que le poids du corps)/.test(t) && !/salle de sport/.test(t)) actions.push({ type: "set_location", text: "home_bodyweight" });
+  else if (/(a la maison|chez moi|a domicile)/.test(t) && !mentioned.length) actions.push({ type: "set_location", text: /(sans materiel|poids du corps|rien chez moi|pas de materiel)/.test(t) ? "home_bodyweight" : "home_equipment" });
   else if (q.location !== "gym" && /(je (vais|m'entraine|suis|reprends|retourne|passe)|inscrit|abonne|maintenant|desormais)[^.]*\b(a la salle|en salle|salle de sport|salle de fitness)/.test(t)) actions.push({ type: "set_location", text: "gym" });
 
   // --- Douleurs
-  if (/(j'ai |)mal (a|au|aux|a la|a l')|douleur|blesse|tendinite|gene (a|au)/.test(t) && !/plus mal|n'ai plus/.test(t)) {
+  if (/(j'ai |)mal (a|au|aux|a la|a l')|douleur|douloureu|blesse|tendinite|entorse|sciatique|lumbago|hernie|gene (a|au)|(me|m'en) (fait|font|faisait) mal|fait mal|me lance|(un|une) (pepin|souci|probleme) (a|au|aux|a la|a l')/.test(t) && !/plus mal|n'ai plus/.test(t)) {
     const ids = INJURY_WORDS.filter(([re]) => re.test(t)).map(([, id]) => id);
     if (ids.length) actions.push({ type: "add_injuries", ids: [...new Set(ids)] });
   } else if (/(plus mal|n'ai plus mal|gueri|retabli)/.test(t)) {
@@ -622,8 +766,9 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
   }
 
   // --- Régime, allergies, repas
-  if (/(vegan|vegetalien)/.test(t)) actions.push({ type: "set_diet", text: "vegan" });
-  else if (/vegetarien/.test(t)) actions.push({ type: "set_diet", text: "vegetarian" });
+  const noMeat = /((ne |n')?(mange|manges|mangeons) (pas|plus|jamais|aucune?) (de |d')?viande|sans viande|pas de viande|plus de viande|arrete la viande)/.test(t);
+  if (/(vegan|vegetalien|rien d'origine animale|aucun produit animal|pas de produits? animaux)/.test(t)) actions.push({ type: "set_diet", text: "vegan" });
+  else if (/(vegetarien|\bvege\b|\bveggie\b)/.test(t) || noMeat) actions.push({ type: "set_diet", text: "vegetarian" });
   else if (/pescetarien|pesco/.test(t)) actions.push({ type: "set_diet", text: "pescatarian" });
   else if (/halal/.test(t)) actions.push({ type: "set_diet", text: "halal" });
   else if (/(sans porc|pas de porc|pas le porc)/.test(t)) actions.push({ type: "set_diet", text: "no_pork" });
@@ -632,8 +777,12 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
     const ids = ALLERGEN_WORDS.filter(([re]) => re.test(t)).map(([, id]) => id);
     if (ids.length) actions.push({ type: "add_allergies", ids: [...new Set(ids)] });
   }
-  const meals = t.match(/(\d)\s*(repas|prises alimentaires)/);
+  const meals = t.match(/(\d)\s*(repas|prises alimentaires)/) ?? (/(mange|manger|repas)/.test(t) ? t.match(/(\d)\s*fois (par|chaque|dans la) jour/) : null);
   if (meals) actions.push({ type: "set_meals_per_day", number: Number(meals[1]) });
+  else if (/(pas (de |le )?petit[ -]?dej|saute\w* le petit[ -]?dej|jeune intermittent|jeune le matin|pas faim le matin|mange pas le matin)/.test(t)) {
+    actions.push({ type: "add_note", text: "Pas de petit-déjeuner (jeûne le matin)." });
+    if (q.mealsPerDay > 3) actions.push({ type: "set_meals_per_day", number: 3 });
+  }
 
   // --- Calories et pas
   const kcal = t.match(/(\d{3,4})\s*(kcal|calories|cal\b)/);
@@ -644,10 +793,29 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
   const steps = t.match(/(\d{1,2})[ .]?(\d{3})\s*pas\b/) ?? t.match(/(\d{1,2})\s*k\s*pas\b/);
   if (steps) actions.push({ type: "set_steps", number: steps[2] ? Number(steps[1] + steps[2]) : Number(steps[1]) * 1000 });
 
+  // --- Objectif
+  const wantsLoss = /(perdre (du |de la |des |mon |ma )?(poids|gras|graisse|ventre|bide|kilos?|\d+ ?kg)|maigrir|mincir|\bsecher\b|\bseche\b|seche (pour|avant|cet)|affiner|me dessiner|perte de (poids|gras)|degraisser)/.test(t) && !/(pas|sans) (perdre|maigrir)/.test(t);
+  const wantsGain = /(prise de masse|prendre (de la |du )?(masse|muscle|poids)|grossir\b(?! (les|mes|le|la))|gagner (du |de la )?(muscle|masse)|plus muscle|me muscler(?! (les|mes|le|la|l'))|devenir plus (gros|costaud|baraque)|etre plus (gros|costaud|baraque))/.test(t) && !/(pas|sans) prendre (de |du )?(poids|gras)$/.test(t);
+  if (wantsLoss && wantsGain) actions.push({ type: "set_goal", text: "recomposition" });
+  else if (/recompo/.test(t)) actions.push({ type: "set_goal", text: "recomposition" });
+  else if (wantsLoss) actions.push({ type: "set_goal", text: "fat_loss" });
+  else if (wantsGain) actions.push({ type: "set_goal", text: "muscle_gain" });
+  else if (/(etre plus fort|devenir plus fort|plus de force|gagner (en|de la) force|\bforce\b (max|pure)|soulever plus lourd|powerlifting|charges? plus lourdes?)/.test(t)) actions.push({ type: "set_goal", text: "strength" });
+  else if (/(endurance|marathon|semi-?marathon|\btrail\b|10 ?km|triathlon)/.test(t)) actions.push({ type: "set_goal", text: "endurance" });
+
+  // --- Niveau (exigence du programme)
+  if (/\b(je suis|niveau) (debutant|novice)|je debute|je commence (la muscu|le sport|a peine)/.test(t)) actions.push({ type: "set_level", text: "beginner" });
+  else if (/\b(je suis|niveau) (avance|confirme|experimente)\b/.test(t)) actions.push({ type: "set_level", text: "advanced" });
+  else if (/(plus dur|plus intense|plus difficile|trop facile|trop simple|pas assez (dur|intense|difficile)|plus hardcore|pousser plus|me pousser|je stagne|plus de difficulte|plus exigeant)/.test(t) && !/(trop|pas) (plus )?dur/.test(t.replace(/pas assez dur/, ""))) actions.push({ type: "set_level", text: "up" });
+  else if (/(trop dur|trop difficile|trop intense|trop exigeant|epuise|creve|claque|trop fatigu|je n'en peux plus|j'en peux plus|j'arrive pas a (suivre|tenir|finir)|je reprends|reprise|apres une (pause|blessure|coupure|longue)|moins intense|plus leger|plus facile|plus doux|allege)/.test(t) && !/(regime|diete|faim|manger|calories)/.test(t))
+    actions.push({ type: "set_level", text: "down" });
+
   // --- Organisation (split), points faibles / forts, abdos
   const split = detectSplit(t);
   if (split) actions.push({ type: "set_split", text: split });
   const pr = detectPriorities(t);
+  const boosted = actions.find((a) => a.type === "add_extra_session" && a.text === "booster")?.ids ?? [];
+  pr.priority = pr.priority.filter((g) => !boosted.includes(g));
   if (pr.priority.length) actions.push({ type: "add_priority_muscles", ids: pr.priority });
   if (pr.maintain.length) actions.push({ type: "add_maintain_muscles", ids: pr.maintain });
   if (/(plus de|sans|retire\w*|enleve\w*|pas d'?) ?(les )?abdos (a|en fin de) chaque seance/.test(t)) actions.push({ type: "set_abs_every_session", number: 0 });
@@ -682,7 +850,13 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
     // « … à la séance pecs », « … le jeudi » : la séance visée n'appartient pas au nom de l'exercice.
     clause = clause.split(/\s(?:a la|au|a|dans (?:la|ma|mon|le)|pour (?:la|ma|le)|sur (?:la|ma|le)|en|le|les|chaque|ce)\s+(?:seances?|jours?|entrainements?|sessions?|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b/)[0];
     const phrase = clause.replace(/^(?:les |le |la |l'|du |de la |des |d'|un |une )/, "").trim();
-    if (!phrase || /^(machines?|calories?|temps|seances?|jours?|repas|salle)\b/.test(phrase)) continue;
+    if (!phrase || /^(machines?|calories?|temps|seances?|jours?|repas|salle|une seance)\b/.test(phrase)) continue;
+    // « plus de bras », « plus de cardio », « pas de viande » : déjà traités (priorités, séance en plus, régime).
+    if (onlyMuscles(phrase)) continue;
+    if (cardioMention && CARDIO_ANY.test(phrase) && !matchByName(phrase, ctx.exercises).some((e) => !/cardio/.test(e.id))) {
+      if (cardioPos) continue;
+    }
+    if (actions.some((a) => a.type === "set_diet") && /\b(viande|porc|poisson|animal|animaux)\b/.test(phrase)) continue;
     // « j'aime bien faire pecs-biceps… » décrit une organisation, pas un exercice.
     if ((split || pr.priority.length || pr.maintain.length) && trainingVocab.test(phrase) && !matchByName(phrase, ctx.exercises).length) continue;
     if (/^faire\b/.test(phrase) && trainingVocab.test(phrase)) continue;
@@ -702,7 +876,7 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
   // Dédoublonnage (même type → dernière occurrence, sauf listes cumulées)
   const merged: AdjustAction[] = [];
   for (const a of actions) {
-    const prev = merged.find((x) => x.type === a.type);
+    const prev = a.type === "add_extra_session" ? undefined : merged.find((x) => x.type === a.type);
     if (prev && a.ids && prev.ids) prev.ids = [...new Set([...prev.ids, ...a.ids])];
     else if (prev) Object.assign(prev, a);
     else merged.push({ ...a });
