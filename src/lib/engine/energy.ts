@@ -258,7 +258,7 @@ export function computeNutritionTargets(
   else if (strategy.phase === "lean_bulk") pPerKg = pk.lean_bulk;
   else if (strategy.phase === "recomp") pPerKg = pk.recomp;
   else pPerKg = q.goal === "endurance" ? pk.endurance : pk.maintenance;
-  const proteinG = Math.round(pPerKg * refW);
+  let proteinG = Math.round(pPerKg * refW);
 
   // Lipides
   const fatPct = cfg.macros.fatPct[strategy.phase];
@@ -279,6 +279,40 @@ export function computeNutritionTargets(
     }
   }
   carbsG = Math.max(0, carbsG);
+
+  // Objectifs de macros choisis (fenêtre « Ajuster ») : ils remplacent le calcul, dans des bornes sûres,
+  // et les calories en découlent (jamais sous le plancher de sécurité).
+  let customMacros: string[] | undefined;
+  const mt = q.macroTargets;
+  if (mt && (mt.proteinG || mt.carbsG || mt.fatG)) {
+    customMacros = [];
+    const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+    if (mt.proteinG) {
+      const lo = Math.round(1.2 * refW), hi = Math.round(2.6 * refW);
+      proteinG = Math.round(clamp(mt.proteinG, lo, hi));
+      if (proteinG !== mt.proteinG) customMacros.push(`Protéines ramenées à ${proteinG} g (repère sûr : ${lo} à ${hi} g par jour).`);
+    }
+    if (mt.fatG) {
+      // Choix explicite : on accepte jusqu'au plancher absolu (0,5 g/kg), plus bas que le repère par défaut.
+      const lo = Math.ceil(Math.min(fatMin, 0.5 * refW)), hi = Math.round(2 * q.weightKg);
+      fatG = clamp(mt.fatG, lo, hi);
+      if (Math.round(fatG) !== mt.fatG) customMacros.push(`Lipides ramenés à ${Math.round(fatG)} g : en dessous de ${lo} g, l'équilibre hormonal peut en pâtir.`);
+    }
+    if (mt.carbsG) {
+      const lo = 130, hi = Math.round(10 * q.weightKg);
+      carbsG = clamp(mt.carbsG, lo, hi);
+      if (Math.round(carbsG) !== mt.carbsG) customMacros.push(`Glucides ramenés à ${Math.round(carbsG)} g (minimum recommandé : ${lo} g par jour).`);
+    }
+    const safeFloor = Math.max(floor, q.medical?.includes("eating_disorder_history") ? tdee * 0.9 : 0);
+    let kcal = proteinG * 4 + carbsG * 4 + fatG * 9;
+    if (kcal < safeFloor) {
+      carbsG += (safeFloor - kcal) / 4;
+      customMacros.push(`Glucides remontés à ${Math.round(carbsG)} g pour ne pas descendre sous ${Math.round(safeFloor)} kcal (seuil de sécurité).`);
+      kcal = safeFloor;
+    }
+    calories = Math.round(proteinG * 4 + Math.round(carbsG) * 4 + Math.round(fatG) * 9);
+    adjustment = calories - tdee;
+  }
 
   const fiberG = Math.max(cfg.macros.fiberMin, Math.round((cfg.macros.fiberPer1000Kcal * calories) / 1000));
   const waterMl = Math.round((cfg.macros.waterMlPerKg * refW) / 50) * 50;
@@ -303,6 +337,7 @@ export function computeNutritionTargets(
     referenceWeightKg: Math.round(refW * 10) / 10,
     expectedWeeklyChangeKg: expected,
     floorApplied,
+    ...(customMacros ? { customMacros } : {}),
   };
 }
 

@@ -38,7 +38,7 @@ function Nutrition() {
     <div>
       <PageHeader
         title="Nutrition"
-        subtitle={`${fmt.int(n.calories)} kcal · ${n.proteinG} g protéines · ${n.carbsG} g glucides · ${n.fatG} g lipides par jour (estimation)`}
+        subtitle={`${fmt.int(n.calories)} kcal · ${n.proteinG} g protéines · ${n.carbsG} g glucides · ${n.fatG} g lipides par jour (${n.customMacros ? "objectifs choisis dans « Ajuster »" : "estimation"})`}
       />
       <Tabs
         value={tab}

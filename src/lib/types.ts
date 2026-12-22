@@ -93,6 +93,8 @@ export interface Questionnaire {
   schedule: ScheduleType;
   // Étape 6 — alimentation
   mealsPerDay: 2 | 3 | 4 | 5;
+  /** Objectifs de macronutriments choisis par la personne (g / jour) ; les calories en découlent, dans les garde-fous. */
+  macroTargets?: { proteinG?: number; carbsG?: number; fatG?: number };
   allergies: Allergen[];
   diet: Diet;
   dislikes: string[]; // identifiants d'aliments
@@ -320,6 +322,8 @@ export interface NutritionTargets {
   referenceWeightKg: number;
   expectedWeeklyChangeKg: [number, number];
   floorApplied: boolean;
+  /** Présent si les macros viennent d'objectifs choisis : explications et garde-fous appliqués. */
+  customMacros?: string[];
 }
 
 export interface StrategyDecision {

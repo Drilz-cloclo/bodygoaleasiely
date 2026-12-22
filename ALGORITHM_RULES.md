@@ -319,3 +319,16 @@ Fichier : `src/lib/engine/foodLog.ts`, interface `src/components/app/FoodLogCard
 - Rien n'est ajouté sans validation : une carte montre chaque aliment, la base des valeurs (modifiable), le total, le repas et le jour
   (« hier », « ce midi »…). « Ajoute ça à ma nutrition » valide la carte en attente, ou reprend le repas décrit juste avant ; un repas
   déjà ajouté n'est jamais ajouté deux fois. Chaque ajout est annulable.
+
+## Objectifs de macros choisis (« arriver à 277 g de glucides et enlever 20 g de lipides »)
+
+Fichiers : `adjust.ts` (actions `set_macro`, `adjust_macro`, `reset_macros`), `energy.ts`, `macroAdvice.ts`.
+
+- Valeur absolue (« arriver à / viser 277 g de glucides », « glucides à 250 g ») ou relative (« enlever 20 g de lipides »,
+  « 20 g de glucides en moins », « augmente les protéines de 15 g »), calculée sur les objectifs actuels du plan.
+- Les macros choisies remplacent le calcul ; les autres restent ; les calories en découlent (P×4 + G×4 + L×9).
+- Garde-fous : glucides ≥ 130 g/j, lipides ≥ 0,5 g/kg, protéines entre 1,2 et 2,6 g/kg, et jamais sous le plancher calorique
+  (glucides remontés si besoin). Chaque correction est expliquée.
+- Changer les calories ou l'objectif, ou dire « remets les macros automatiques », revient au calcul automatique.
+- Réponse : nouveaux objectifs, portions de la liste du jour avant → après (avec un exemple d'aliment et de quantité), et, si le
+  journal contient des repas, les aliments qui pèsent le plus et la portion qui suffirait. Annulable.

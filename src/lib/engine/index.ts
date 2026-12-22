@@ -18,3 +18,4 @@ export * from "./coachTraining";
 export * from "./weekBalance";
 export * from "./leaderboard";
 export * from "./foodLog";
+export * from "./macroAdvice";

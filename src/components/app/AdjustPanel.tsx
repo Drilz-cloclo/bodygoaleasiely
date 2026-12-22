@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Check, Loader2, Send, Sparkles, Undo2, X } from "lucide-react";
 import { Badge, Button, Textarea } from "@/components/ui";
 import { useApp, type PlanSnapshot } from "@/components/providers/AppProvider";
-import { adjustContextSummary, applyAdjustments, draftPer100, GROUP_MUSCLES, mealForHour, MUSCLE_GROUP_FR, parseCommand, parseFoodLog, type AdjustAction } from "@/lib/engine";
+import { adjustContextSummary, applyAdjustments, calorieBounds, draftPer100, macroAdvice, GROUP_MUSCLES, mealForHour, MUSCLE_GROUP_FR, parseCommand, parseFoodLog, type AdjustAction } from "@/lib/engine";
 import { FoodLogCard, type FoodLogMsg } from "@/components/app/FoodLogCard";
 import type { MuscleGroup } from "@/lib/types";
 import { EXERCISES } from "@/data/exercises";
@@ -197,7 +197,7 @@ export function AdjustPanel() {
       return;
     }
     const snap: PlanSnapshot = { questionnaire: q, plan, planValidated: data.planValidated, calorieOverride: data.calorieOverride, exerciseSwaps: data.exerciseSwaps, mealPlan: data.mealPlan };
-    const ctx = { exercises: content.exercises, foods: content.foods, program: plan.training, currentCalories: plan.nutrition.calories };
+    const ctx = { exercises: content.exercises, foods: content.foods, program: plan.training, currentCalories: plan.nutrition.calories, currentMacros: { proteinG: plan.nutrition.proteinG, carbsG: plan.nutrition.carbsG, fatG: plan.nutrition.fatG } };
     let reply = "";
     let actions: AdjustAction[] = [];
     let source: Msg["source"] = "rules";
@@ -251,6 +251,23 @@ export function AdjustPanel() {
             const b = total(t.weeklyVolume);
             if (a !== b) result.changes.push(`Volume total : ${a} → ${b} séries par semaine.`);
           }
+        }
+        const macroChange = actions.some((a) => a.type === "set_macro" || a.type === "adjust_macro" || a.type === "reset_macros");
+        if (macroChange) {
+          // Bilan chiffré + où réduire concrètement (liste du jour et journal réel).
+          const advice = macroAdvice({
+            before: plan.nutrition,
+            after: next.nutrition,
+            q: result.questionnaire,
+            foods: content.foods,
+            logs: data.foodLogs,
+            foodsById: app.foodsById,
+            trainingDaysPerWeek: next.training.daysPerWeek,
+            minKcal: calorieBounds(result.questionnaire, next, app.cfg).min,
+            today: todayISO(),
+          });
+          result.changes = [...result.changes.filter((c) => !/^(Glucides|Lipides|Protéines) : /.test(c)), ...advice];
+          if (!reply) reply = "C'est ajusté. Tes menus et ta liste du jour suivent ces objectifs ; voici où réduire concrètement :";
         }
         if (result.calories !== undefined && result.calories !== null && next.nutrition.calories !== result.calories)
           result.changes.push(`Calories ajustées à ${next.nutrition.calories} kcal pour rester dans les limites de sécurité.`);

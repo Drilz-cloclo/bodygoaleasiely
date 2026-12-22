@@ -39,6 +39,9 @@ export const ACTION_TYPES = [
   "add_extra_session",
   "remove_extra_sessions",
   "set_level",
+  "set_macro",
+  "adjust_macro",
+  "reset_macros",
   "add_note",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
@@ -61,6 +64,8 @@ export interface AdjustContext {
   foods: Food[];
   program?: TrainingProgram;
   currentCalories?: number;
+  /** Macros actuelles du plan (g / jour), pour les demandes relatives (« enlève 20 g de lipides »). */
+  currentMacros?: { proteinG: number; carbsG: number; fatG: number };
 }
 
 export interface AdjustResult {
@@ -83,6 +88,8 @@ const LOCATION_FR: Record<TrainingLocation, string> = { gym: "en salle", home_eq
 const PREFS: EquipmentPref[] = ["machines", "free", "mixed"];
 const PREF_FR: Record<EquipmentPref, string> = { machines: "machines guidées et poulies", free: "poids libres", mixed: "mélange machines / poids libres" };
 const GOALS: Goal[] = ["muscle_gain", "fat_loss", "recomposition", "strength", "endurance"];
+const MACRO_KEY = { protein: "proteinG", carbs: "carbsG", fat: "fatG" } as const;
+const MACRO_FR = { protein: "Protéines", carbs: "Glucides", fat: "Lipides" } as const;
 const GOAL_FR: Record<Goal, string> = { muscle_gain: "prise de muscle", fat_loss: "perte de graisse", recomposition: "recomposition", strength: "force", endurance: "endurance" };
 const MINUTES = [30, 45, 60, 90] as const;
 const EXTRA_MINUTES = [20, 30, 45, 60, 90] as const;
@@ -126,9 +133,32 @@ export function applyAdjustments(q0: Questionnaire, actions: AdjustAction[], ctx
   // Le lieu et le mode de planification d'abord : les autres actions en dépendent.
   const first: ActionType[] = ["set_location", "set_schedule_mode"];
   const ordered = [...actions.slice(0, 12)].sort((x, y) => Number(first.includes(y?.type)) - Number(first.includes(x?.type)));
+  const clearMacros = () => {
+    if (q.macroTargets) {
+      changes.push("Objectifs de macros personnalisés remplacés par le calcul automatique.");
+      q = { ...q, macroTargets: undefined };
+    }
+  };
   for (const a of ordered) {
     if (!a || !ACTION_TYPES.includes(a.type)) continue;
+    if (a.type === "set_calories" || a.type === "adjust_calories" || a.type === "reset_calories" || a.type === "set_goal" || a.type === "reset_macros") clearMacros();
     switch (a.type) {
+      case "set_macro":
+      case "adjust_macro": {
+        const m = a.text as keyof typeof MACRO_KEY;
+        if (!(m in MACRO_KEY) || typeof a.number !== "number") break;
+        const key = MACRO_KEY[m];
+        const cur = q.macroTargets?.[key] ?? ctx.currentMacros?.[key];
+        const value = a.type === "set_macro" ? a.number : cur !== undefined ? cur + a.number : undefined;
+        if (value === undefined || value <= 0 || value > 1500) {
+          ignored.push(`${MACRO_FR[m]} : valeur impossible à appliquer.`);
+          break;
+        }
+        const v = Math.round(value);
+        q = { ...q, macroTargets: { ...q.macroTargets, [key]: v } };
+        changes.push(`${MACRO_FR[m]} : ${cur !== undefined && cur !== v ? `${cur} → ` : ""}${v} g par jour.`);
+        break;
+      }
       case "set_schedule_mode": {
         const mode = a.text === "flexible" ? "flexible" : a.text === "fixed" ? "structured" : null;
         if (!mode) break;
@@ -299,6 +329,8 @@ export function applyAdjustments(q0: Questionnaire, actions: AdjustAction[], ctx
         changes.push(`Calories ${delta > 0 ? "augmentées" : "réduites"} de ${Math.abs(delta)} kcal (≈ ${calories} kcal, dans les limites de sécurité).`);
         break;
       }
+      case "reset_macros":
+        break;
       case "reset_calories":
         calories = null;
         changes.push("Calories recalculées automatiquement par le moteur.");
@@ -784,8 +816,30 @@ export function parseCommand(text: string, ctx: AdjustContext & { questionnaire:
     if (q.mealsPerDay > 3) actions.push({ type: "set_meals_per_day", number: 3 });
   }
 
+  // --- Macros (« arriver à 277 g de glucides et enlever 20 g de lipides »)
+  const MACRO_W = "(proteines?|prot\\b|glucides?|carbs?|hydrates? de carbone|lipides?|graisses?|matieres? grasses)";
+  const macroOf = (w: string): "protein" | "carbs" | "fat" => (/^prot/.test(w) ? "protein" : /^(gluc|carb|hydrat)/.test(w) ? "carbs" : "fat");
+  const DOWN = /(enlev|retir|baiss|redui|diminu|coup|supprim|retranch|perdre|descend)\w*\s+(?:de\s+|d'environ\s+|environ\s+|encore\s+)?$|(?:^|\s)-\s*$/;
+  const UP = /(ajout|rajout|augment|monte|gagne|rehauss)\w*\s+(?:de\s+|encore\s+)?$|(?:^|\s)\+\s*$/;
+  const macroSeen = new Set<string>();
+  const pushMacro = (m: "protein" | "carbs" | "fat", n: number, delta: -1 | 0 | 1) => {
+    if (macroSeen.has(m) || !(n > 0)) return;
+    macroSeen.add(m);
+    actions.push(delta ? { type: "adjust_macro", text: m, number: delta * n } : { type: "set_macro", text: m, number: n });
+  };
+  for (const m of t.matchAll(new RegExp(`(\\d{1,3}(?:[.,]\\d)?)\\s*g(?:r|rammes?)?\\s*(?:de\\s+|d')?(?:mes\\s+|les\\s+)?${MACRO_W}(\\s+en (?:moins|plus|trop|de moins|de plus))?`, "g"))) {
+    const before = t.slice(Math.max(0, (m.index ?? 0) - 30), m.index);
+    const n = Number(m[1].replace(",", "."));
+    const delta = /moins|trop/.test(m[3] ?? "") || DOWN.test(before) ? -1 : /plus/.test(m[3] ?? "") || UP.test(before) ? 1 : 0;
+    pushMacro(macroOf(m[2]), n, delta);
+  }
+  for (const m of t.matchAll(new RegExp(`(baiss|redui|diminu|enlev|retir|augment|monte|rehauss)\\w*\\s+(?:les |mes |me |ma )?${MACRO_W}\\s+de\\s+(\\d{1,3})\\s*g`, "g")))
+    pushMacro(macroOf(m[2]), Number(m[3]), /^(augment|monte|rehauss)/.test(m[1]) ? 1 : -1);
+  for (const m of t.matchAll(new RegExp(`${MACRO_W}\\s*(?:a|:|=)\\s*(\\d{2,3})\\s*g`, "g"))) pushMacro(macroOf(m[1]), Number(m[2]), 0);
+  if (/(macros?|glucides|lipides|proteines).{0,30}(auto|automatique|par defaut|d'origine|de base)|reinitialise.{0,20}macros/.test(t)) actions.push({ type: "reset_macros" });
+
   // --- Calories et pas
-  const kcal = t.match(/(\d{3,4})\s*(kcal|calories|cal\b)/);
+  const kcal = macroSeen.size ? null : t.match(/(\d{3,4})\s*(kcal|calories|cal\b)/);
   if (kcal) actions.push({ type: "set_calories", number: Number(kcal[1]) });
   else if (/(calories? (auto|automatique|par defaut)|reinitialise.*calories)/.test(t)) actions.push({ type: "reset_calories" });
   else if (/(j'ai (tout le temps |toujours |trop |tres )?faim|affame|plus de calories|mange pas assez|trop dur.*(regime|diete))/.test(t)) actions.push({ type: "adjust_calories", number: 150 });
